@@ -14,6 +14,7 @@ export interface StateInfo {
 }
 
 export const STATES: StateInfo[] = [
+  { code: '', name: 'Not selected', rate: 0.0, wh: 0.0, noTax: true },
   { code: 'AL', name: 'Alabama', rate: 0.05, wh: 0.0, noTax: false },
   { code: 'AK', name: 'Alaska', rate: 0.0, wh: 0.0, noTax: true },
   { code: 'AZ', name: 'Arizona', rate: 0.025, wh: 0.025, noTax: false },

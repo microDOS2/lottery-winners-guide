@@ -3,14 +3,10 @@ import {
   ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
   BarChart, Bar,
 } from 'recharts';
-import { computeStack, fmt, fmtCompact, type Assumptions, type Inputs } from '../lib/calc';
+import { fmt, fmtCompact, HORIZON } from '../lib/calc';
+import { SCENARIO_COLORS, type ScenarioWithResult } from '../lib/scenarioTypes';
 
-export const SCENARIO_COLORS = ['#E5604A', '#4C7A3F', '#D9A441', '#7B6556', '#5B7C99'];
-
-export interface ScenarioEntry {
-  letter: string;
-  inputs: Inputs;
-}
+export type { ScenarioEntry, ScenarioWithResult } from '../lib/scenarioTypes';
 
 const tipStyle = {
   backgroundColor: 'hsl(40 60% 99%)',
@@ -20,10 +16,10 @@ const tipStyle = {
   color: 'hsl(25 55% 10%)',
 };
 
-export function ScenarioLines({ scenarios }: { scenarios: ScenarioWithResult[] }) {
+export function ScenarioLines({ scenarios, baselineLetter }: { scenarios: ScenarioWithResult[]; baselineLetter?: string }) {
   const data = useMemo(() => {
     const rows: Array<Record<string, number>> = [];
-    for (let y = 1; y <= 30; y++) {
+    for (let y = 1; y <= HORIZON; y++) {
       const row: Record<string, number> = { year: y };
       for (const s of scenarios) row[s.letter] = Math.round(s.result.projection[y - 1]?.end ?? 0);
       rows.push(row);
@@ -40,7 +36,7 @@ export function ScenarioLines({ scenarios }: { scenarios: ScenarioWithResult[] }
         <Tooltip contentStyle={tipStyle} formatter={(v: number, name: string) => [fmt(v), `Scenario ${name}`]} labelFormatter={(l) => `Year ${l}`} />
         <Legend iconType="plainline" formatter={(v: string) => <span style={{ color: 'hsl(25 55% 10%)', fontSize: 13 }}>Scenario {v}</span>} />
         {scenarios.map((s, i) => (
-          <Line key={s.letter} type="monotone" dataKey={s.letter} stroke={SCENARIO_COLORS[i % 5]} strokeWidth={s.best ? 3 : 1.8} dot={false} strokeOpacity={s.best ? 1 : 0.75} />
+          <Line key={s.letter} type="monotone" dataKey={s.letter} stroke={SCENARIO_COLORS[i % 5]} strokeWidth={s.letter === baselineLetter ? 2.2 : s.best ? 3 : 1.8} dot={false} strokeOpacity={s.best ? 1 : 0.75} strokeDasharray={s.letter === baselineLetter ? '6 4' : undefined} />
         ))}
       </LineChart>
     </ResponsiveContainer>
@@ -51,7 +47,7 @@ export function ScenarioBars({ scenarios }: { scenarios: ScenarioWithResult[] })
   const data = scenarios.map((s) => ({
     name: s.letter,
     'Tax-free capacity /yr': Math.round(s.result.capacity),
-    'Net worth @25y': Math.round(s.result.stackEnd),
+    [`Net worth @${HORIZON}y`]: Math.round(s.result.stackEnd),
     'Edge over taxable': Math.round(Math.max(0, s.result.advantage)),
   }));
   return (
@@ -67,17 +63,5 @@ export function ScenarioBars({ scenarios }: { scenarios: ScenarioWithResult[] })
         <Bar dataKey="Edge over taxable" fill="#D9A441" radius={[4, 4, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>
-  );
-}
-
-export interface ScenarioWithResult extends ScenarioEntry {
-  result: ReturnType<typeof computeStack>;
-  best?: boolean;
-}
-
-export function useScenarioResults(scenarios: ScenarioEntry[], asm: Assumptions): ScenarioWithResult[] {
-  return useMemo(
-    () => scenarios.map((s) => ({ ...s, result: computeStack(s.inputs, asm) })),
-    [scenarios, asm]
   );
 }

@@ -93,8 +93,8 @@ export const LEGACY_ASSUMPTIONS: Assumptions = {
 };
 
 export const DEFAULT_INPUTS: Inputs = {
-  state: 'CO',
-  target: 'WY',
+  state: '',
+  target: '',
   basis: 'gross',
   amount: 0,
   spend: 0,

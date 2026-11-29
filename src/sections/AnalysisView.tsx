@@ -15,13 +15,14 @@ export default function AnalysisView({ inputs, asm }: Props) {
   const [preset, setPreset] = useState<string | null>(null);
   const asmFor = (key: keyof Assumptions, value: number) => ({ ...asm, [key]: value });
   const PRESETS: Array<{ id: string; label: string; note: string; apply: () => Assumptions }> = [
-    { id: 'crash', label: '2008-style crash', note: 'Stocks −35% in year 1, then normal. Shows what a bad start does to compounding.', apply: () => asmFor('eqGrowth', 0.05) },
+    { id: 'crash', label: '2008-style crash', note: 'Stocks grow at 5% instead of the baseline every year. This is a sustained lower-return scenario, not a one-year crash.', apply: () => asmFor('eqGrowth', 0.05) },
     { id: 'lowmuni', label: 'Muni yields halve', note: 'Tax-free bond interest drops to ~2.1%. Tests the income floor.', apply: () => asmFor('muniYield', 0.02125) },
     { id: 'inflation', label: '1970s inflation', note: 'Inflation at 6%. Your spending target grows much faster.', apply: () => asmFor('inflation', 0.06) },
   ];
   const hasPrize = inputs.amount > 0;
-  const sens = useMemo(() => (hasPrize ? runSensitivity(inputs, preset ? PRESETS.find((p) => p.id === preset)!.apply() : asm) : null), [hasPrize, inputs, asm]);
-  const mc = useMemo(() => (hasPrize ? runMonteCarlo(inputs, asm, MC_TRIALS) : null), [hasPrize, inputs, asm]);
+  const scenarioAsm = preset ? PRESETS.find((p) => p.id === preset)!.apply() : asm;
+  const sens = useMemo(() => (hasPrize ? runSensitivity(inputs, scenarioAsm) : null), [hasPrize, inputs, scenarioAsm]);
+  const mc = useMemo(() => (hasPrize ? runMonteCarlo(inputs, scenarioAsm, MC_TRIALS) : null), [hasPrize, inputs, scenarioAsm]);
 
   if (!hasPrize || !sens || !mc || mc.trials === 0) {
     return (

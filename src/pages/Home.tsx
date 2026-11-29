@@ -229,7 +229,7 @@ export default function Home() {
       localStorage.setItem('lotteryStack.age', '55');
       localStorage.setItem('lotteryStack.startChoices', JSON.stringify({ risk: 'balanced', legacy: 'unsure', ppli: 'not_now', purchase: 'later' }));
     } catch { /* ignore */ }
-    setInputsRaw((p) => ({ ...p, amount, basis: 'gross', spend: p.spend > 0 ? p.spend : 500_000, ppliEnabled: false, ppliFeeMode: 'none', ppliFee: 0 }));
+    setInputsRaw((p) => ({ ...p, amount, basis: 'gross', state: 'CO', target: 'WY', spend: p.spend > 0 ? p.spend : 500_000, ppliEnabled: false, ppliFeeMode: 'none', ppliFee: 0 }));
     dismissWelcome();
     setView('goals');
     setResetKey((k) => k + 1);
@@ -312,13 +312,13 @@ export default function Home() {
   return (
     <ExplainNav.Provider value={openExplain}>
     <div className="min-h-dvh">
-      <h1 className="sr-only">Lottery Trust Stack — plan tax-free income and long-term compounding after a lottery win</h1>
+      <h1 className="sr-only">Lottery Winners guide — plan tax-free income and long-term compounding after a lottery win</h1>
       <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md no-print">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 md:px-6">
           <Tip text="Back to Goals & Fit.">
           <button onClick={() => setView('goals')} className="flex items-baseline gap-2 cursor-pointer">
             <span className="font-display text-xl font-bold tracking-tight">
-              Lottery <span className="sig-italic">Trust Stack</span>
+              Lottery <span className="sig-italic">Winners guide</span>
             </span>
             <span className="hidden font-mono text-[13.5px] uppercase tracking-wider text-muted-foreground md:inline">2026 ed.</span>
           </button>
@@ -419,6 +419,7 @@ export default function Home() {
             dismissNotice={() => setNotice(null)}
             undoNotice={() => { notice?.undo?.(); setNotice(null); }}
             onOpenLibrary={() => setView('library')}
+            onOpenCompare={() => setView('compare')}
           />
         )}
         {view === 'lab' && <LabView inputs={inputs} setInputs={setInputs} asm={asm} />}

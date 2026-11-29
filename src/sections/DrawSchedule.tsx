@@ -2,12 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { computeStack, drawForYear, fmt, fmtCompact, HORIZON, solveSpendForTarget, type Assumptions, type Inputs, type StackResult } from '../lib/calc';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell } from 'recharts';
 import { Copy, Redo2, Undo2 } from 'lucide-react';
+import AmountControl from '../components/AmountControl';
+import type { ControlMode } from '../lib/options';
 
 interface Props {
   inputs: Inputs;
   setInputs: (fn: (p: Inputs) => Inputs) => void;
   result: StackResult;
   asm: Assumptions;
+  controlMode?: ControlMode;
 }
 
 type Overrides = Record<number, number>;
@@ -47,7 +50,7 @@ function loadPatterns(): NamedPattern[] {
   } catch { return []; }
 }
 
-export default function DrawSchedule({ inputs, setInputs, result, asm }: Props) {
+export default function DrawSchedule({ inputs, setInputs, result, asm, controlMode = 'hybrid' }: Props) {
   const [history, setHistory] = useState<{ items: Snapshot[]; index: number }>(() => ({ items: [snapshotOf(inputs)], index: 0 }));
   const lastApplied = useRef(JSON.stringify(snapshotOf(inputs)));
   const lastEditKey = useRef<string | null>(null);
@@ -273,7 +276,7 @@ export default function DrawSchedule({ inputs, setInputs, result, asm }: Props) 
         <h4 className="font-display text-base font-semibold">Add a one-time life event</h4>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="text-[13px] font-medium">Year<select aria-label="Event year" value={eventYear} onChange={(e) => setEventYear(+e.target.value)} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm font-normal">{Array.from({ length: HORIZON }, (_, i) => i + 1).map((y) => <option key={y} value={y}>Year {y}</option>)}</select></label>
-          <label className="text-[13px] font-medium">Amount<input aria-label="Event amount" type="number" min={0} step={50000} value={eventAmount} onChange={(e) => setEventAmount(Math.max(0, +e.target.value || 0))} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 font-num" /></label>
+          <AmountControl label="Event amount" value={eventAmount} onChange={setEventAmount} totalMoney={result.core} mode={controlMode} purpose="event" chips={[{ label: '$500K', value: 500000 }, { label: '$2.5M', value: 2500000 }, { label: '$10M', value: 10000000 }, { label: '$100M', value: 100000000 }]} />
           <label className="text-[13px] font-medium">Event<select aria-label="Event label" value={eventLabel} onChange={(e) => setEventLabel(e.target.value)} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm font-normal">{EVENT_PRESETS.map((label) => <option key={label}>{label}</option>)}</select></label>
           {eventLabel === 'Other event' ? <label className="text-[13px] font-medium">Custom label<input aria-label="Custom event label" value={customEvent} onChange={(e) => setCustomEvent(e.target.value)} placeholder="e.g. Vineyard" className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm font-normal" /></label> : <div className="flex items-end"><button type="button" onClick={addEvent} className="w-full rounded-md border border-primary bg-primary/10 px-4 py-2 text-sm font-medium text-primary cursor-pointer">Add event</button></div>}
           {eventLabel === 'Other event' && <div className="flex items-end sm:col-span-2 lg:col-span-4"><button type="button" onClick={addEvent} className="rounded-md border border-primary bg-primary/10 px-4 py-2 text-sm font-medium text-primary cursor-pointer">Add event</button></div>}
@@ -284,7 +287,7 @@ export default function DrawSchedule({ inputs, setInputs, result, asm }: Props) 
         <h4 className="font-display text-base font-semibold">Goal-based solver</h4>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="text-[13px] font-medium sm:col-span-2">Goal<select aria-label="Draw goal" value={goalType} onChange={(e) => setGoalType(e.target.value as GoalType)} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm font-normal"><option value="preserve">Largest flat check while preserving the core</option><option value="legacy">Leave a chosen legacy</option><option value="spenddown">Use the stack up by year 30</option><option value="delay">Grow first, then start withdrawals</option></select></label>
-          {goalType === 'legacy' && <label className="text-[13px] font-medium">Legacy at year {HORIZON}<input aria-label="Legacy goal amount" type="number" min={0} step={100000} value={legacyAmount} onChange={(e) => setLegacyAmount(Math.max(0, +e.target.value || 0))} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 font-num" /></label>}
+          {goalType === 'legacy' && <AmountControl label={`Legacy at year ${HORIZON}`} value={legacyAmount} onChange={setLegacyAmount} totalMoney={result.core} mode={controlMode} purpose="legacy" chips={[{ label: '$0', value: 0 }, { label: '$10M', value: 10000000 }, { label: '$50M', value: 50000000 }, { label: '$100M', value: 100000000 }]} />}
           {goalType === 'delay' && <label className="text-[13px] font-medium">First withdrawal year<select aria-label="First withdrawal year" value={delayYears} onChange={(e) => setDelayYears(+e.target.value)} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm font-normal">{Array.from({ length: HORIZON - 1 }, (_, i) => i + 2).map((y) => <option key={y} value={y}>Year {y}</option>)}</select></label>}
         </div>
         <div className="mt-3 rounded-md bg-secondary px-3 py-2 text-sm leading-relaxed">

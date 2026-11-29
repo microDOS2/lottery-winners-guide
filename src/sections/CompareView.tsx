@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react';
 import { computeStack, fmtCompact, HORIZON, type Assumptions, type Inputs } from '../lib/calc';
 import { profileFromStartChoices, scoreAll } from '../lib/quiz';
 import { SectionTitle } from '../components/widgets';
-import { ScenarioLines, useScenarioResults, type ScenarioWithResult } from '../components/CompareCharts';
+import { ScenarioLines } from '../components/CompareCharts';
+import { useScenarioResults } from '../hooks/useScenarioResults';
+import type { ScenarioWithResult } from '../lib/scenarioTypes';
 import { Crown, ArrowUpRight, Trash2 } from 'lucide-react';
 import type { ScenarioSlot } from './CalculatorView';
 
@@ -48,12 +50,51 @@ function inputDifferences(a: ScenarioWithResult, b: ScenarioWithResult): Array<[
   return rows.map(([label, fn]): [string, string, string] => [label, fn(a), fn(b)]).filter(([, av, bv]) => av !== bv);
 }
 
+function DeltaYearPanel({ scenarios, year, setYear }: { scenarios: ScenarioWithResult[]; year: number; setYear: (year: number) => void }) {
+  const rows: Array<[string, (r: ReturnType<typeof computeStack>['projection'][number]) => number]> = [
+    ['Cash to you', (row) => row.cash],
+    ['Ending balance', (row) => row.end],
+    ['Fees + tax drag', (row) => row.fees],
+    ['Estimated capacity', (row) => row.capacity],
+  ];
+  return (
+    <section className="hairline-card p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><h3 className="font-display text-lg font-semibold">Per-year delta</h3><p className="mt-1 text-sm text-muted-foreground">Exact values for the selected year, with proposed-minus-baseline differences.</p></div>
+        <label className="text-[12px] font-medium text-muted-foreground">Year<select aria-label="Comparison year" value={year} onChange={(e) => setYear(+e.target.value)} className="ml-2 rounded-md border border-input bg-card px-2 py-1 text-sm font-normal">{Array.from({ length: HORIZON }, (_, i) => i + 1).map((y) => <option key={y} value={y}>{y}</option>)}</select></label>
+      </div>
+      <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[640px] text-sm"><thead><tr className="text-left text-[12px] text-muted-foreground"><th className="py-2 pr-4 font-medium">Metric</th>{scenarios.map((s) => <th key={s.letter} className="py-2 pr-4 text-right font-medium">{s.letter}</th>)}{scenarios.length > 1 && <th className="py-2 pr-4 text-right font-medium">{scenarios[1].letter} − {scenarios[0].letter}</th>}</tr></thead><tbody>
+        {rows.map(([label, fn]) => <tr key={label} className="border-t border-border/60"><td className="py-2 pr-4 text-muted-foreground">{label}</td>{scenarios.map((s) => <td key={s.letter} className="py-2 pr-4 text-right font-num">{fmtCompact(fn(s.result.projection[year - 1]))}</td>)}{scenarios.length > 1 && <td className="py-2 pr-4 text-right font-num">{signed(fn(scenarios[1].result.projection[year - 1]) - fn(scenarios[0].result.projection[year - 1]))}</td>}</tr>)}
+      </tbody></table></div>
+    </section>
+  );
+}
+
+function MilestonePanel({ scenarios }: { scenarios: ScenarioWithResult[] }) {
+  const events = scenarios.flatMap((s) => Object.entries(s.inputs.drawEvents ?? {}).map(([year, label]) => ({ year: Number(year), label, scenario: s.letter })).sort((a, b) => a.year - b.year));
+  return (
+    <section className="hairline-card p-5">
+      <h3 className="font-display text-lg font-semibold">Named events on the timeline</h3>
+      {events.length === 0 ? <p className="mt-1 text-sm text-muted-foreground">No named events in these scenarios. Add one in the draw workbench to explain a large withdrawal year.</p> : <div className="mt-3 flex flex-wrap gap-2">{events.map((event, i) => <span key={`${event.scenario}-${event.year}-${i}`} className="rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-[13px] text-primary">Year {event.year} · {event.label} · Scenario {event.scenario}</span>)}</div>}
+    </section>
+  );
+}
+
 export default function CompareView({ scenarios, asm, onUse, onDelete }: Props) {
   const saved = useMemo(
     () => scenarios.map((s, i) => (s ? { letter: LETTERS[i], inputs: s.inputs, index: i } : null)).filter((s): s is { letter: string; inputs: Inputs; index: number } => !!s),
     [scenarios],
   );
-  const withResults = useScenarioResults(saved, asm);
+  const [forecastMode, setForecastMode] = useState<'pessimistic' | 'base' | 'optimistic'>('base');
+  const [third, setThird] = useState('');
+  const [compareYear, setCompareYear] = useState(2);
+  const [copied, setCopied] = useState(false);
+  const scenarioAsm = useMemo<Assumptions>(() => {
+    if (forecastMode === 'pessimistic') return { ...asm, eqGrowth: Math.max(0, asm.eqGrowth - 0.02), ppliGrowth: Math.max(0, asm.ppliGrowth - 0.02), muniYield: Math.max(0, asm.muniYield - 0.005), inflation: asm.inflation + 0.01 };
+    if (forecastMode === 'optimistic') return { ...asm, eqGrowth: asm.eqGrowth + 0.02, ppliGrowth: asm.ppliGrowth + 0.02, muniYield: asm.muniYield + 0.005, inflation: Math.max(0, asm.inflation - 0.005) };
+    return asm;
+  }, [asm, forecastMode]);
+  const withResults = useScenarioResults(saved, scenarioAsm);
   const fitScores = useMemo(() => {
     try {
       const choices = JSON.parse(localStorage.getItem('lotteryStack.startChoices') ?? 'null');
@@ -81,12 +122,21 @@ export default function CompareView({ scenarios, asm, onUse, onDelete }: Props) 
   const rightLetter = saved.some((s) => s.letter === right) ? right : saved[1]?.letter ?? leftLetter;
   const leftScenario = withResults.find((s) => s.letter === leftLetter);
   const rightScenario = withResults.find((s) => s.letter === rightLetter && s.letter !== leftLetter);
-  const selectedResults = [leftScenario, rightScenario].filter((s): s is ScenarioWithResult => !!s);
+  const thirdScenario = withResults.find((s) => s.letter === third && s.letter !== leftLetter && s.letter !== rightLetter);
+  const selectedResults = [leftScenario, rightScenario, thirdScenario].filter((s): s is ScenarioWithResult => !!s);
   const differences = leftScenario && rightScenario ? inputDifferences(leftScenario, rightScenario) : [];
+  const shareProposed = async () => {
+    const scenario = rightScenario ?? leftScenario;
+    if (!scenario) return;
+    const url = `${location.origin}${location.pathname}#s=${btoa(JSON.stringify({ v: 3, inputs: scenario.inputs, assumptions: asm }))}`;
+    try { await navigator.clipboard.writeText(url); } catch { /* clipboard blocked */ }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1600);
+  };
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <SectionTitle num="03" title={<>Your setups, <span className="sig-italic">side by side</span></>} blurb={`Compare two plans on yearly cash, fees, year-10 and year-${HORIZON} outcomes, depletion, and the exact input differences. Optional visuals use the same data.`} />
+      <SectionTitle num="03" title={<>Your setups, <span className="sig-italic">side by side</span></>} blurb={`Compare up to three plans on yearly cash, fees, year-10 and year-${HORIZON} outcomes, depletion, and exact input differences. Optional visuals use the same data.`} />
 
       {saved.length === 0 ? (
         <div className="hairline-card p-5">
@@ -103,12 +153,24 @@ export default function CompareView({ scenarios, asm, onUse, onDelete }: Props) 
             </div>
           )}
 
-          <div className="hairline-card flex flex-wrap items-center gap-3 p-4">
-            <span className="text-sm font-medium">Compare</span>
-            <select aria-label="Left scenario" value={leftLetter} onChange={(e) => setLeft(e.target.value)} className="rounded-md border border-input bg-card px-3 py-2 text-sm">{saved.map((s) => <option key={s.letter} value={s.letter}>{names[s.letter] || `Scenario ${s.letter}`}</option>)}</select>
-            <span className="text-sm text-muted-foreground">against</span>
-            <select aria-label="Right scenario" value={rightLetter} onChange={(e) => setRight(e.target.value)} className="rounded-md border border-input bg-card px-3 py-2 text-sm">{saved.map((s) => <option key={s.letter} value={s.letter}>{names[s.letter] || `Scenario ${s.letter}`}</option>)}</select>
-            <button type="button" onClick={() => setShowVisuals((v) => !v)} aria-pressed={showVisuals} className={`ml-auto rounded-md border px-3 py-1.5 text-sm cursor-pointer ${showVisuals ? 'border-primary bg-accent font-medium' : 'border-input text-muted-foreground'}`}>{showVisuals ? 'Hide visuals' : 'Show visuals'}</button>
+          <div className="hairline-card space-y-3 p-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="text-[12px] font-medium text-muted-foreground">Baseline (dashed)
+                <select aria-label="Baseline scenario" value={leftLetter} onChange={(e) => setLeft(e.target.value)} className="ml-2 rounded-md border border-input bg-card px-3 py-2 text-sm font-normal text-foreground">{saved.map((s) => <option key={s.letter} value={s.letter}>{names[s.letter] || `Scenario ${s.letter}`}</option>)}</select>
+              </label>
+              <label className="text-[12px] font-medium text-muted-foreground">Proposed (solid)
+                <select aria-label="Proposed scenario" value={rightLetter} onChange={(e) => setRight(e.target.value)} className="ml-2 rounded-md border border-input bg-card px-3 py-2 text-sm font-normal text-foreground">{saved.map((s) => <option key={s.letter} value={s.letter}>{names[s.letter] || `Scenario ${s.letter}`}</option>)}</select>
+              </label>
+              <label className="text-[12px] font-medium text-muted-foreground">Optional third
+                <select aria-label="Optional third scenario" value={third} onChange={(e) => setThird(e.target.value)} className="ml-2 rounded-md border border-input bg-card px-3 py-2 text-sm font-normal text-foreground"><option value="">None</option>{saved.map((s) => <option key={s.letter} value={s.letter}>{names[s.letter] || `Scenario ${s.letter}`}</option>)}</select>
+              </label>
+              <button type="button" onClick={() => setShowVisuals((v) => !v)} aria-pressed={showVisuals} className={`rounded-md border px-3 py-1.5 text-sm cursor-pointer ${showVisuals ? 'border-primary bg-accent font-medium' : 'border-input text-muted-foreground'}`}>{showVisuals ? 'Hide visuals' : 'Show visuals'}</button>
+              <button type="button" onClick={shareProposed} className="rounded-md border border-primary bg-primary/10 px-3 py-1.5 text-sm text-primary cursor-pointer">{copied ? 'Link copied' : 'Share proposed plan'}</button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
+              <span>Forecast assumptions:</span>
+              {(['pessimistic', 'base', 'optimistic'] as const).map((mode) => <button key={mode} type="button" onClick={() => setForecastMode(mode)} aria-pressed={forecastMode === mode} className={`rounded-full border px-2.5 py-1 cursor-pointer ${forecastMode === mode ? 'border-primary bg-accent font-medium' : 'border-input'}`}>{mode === 'pessimistic' ? 'Pessimistic' : mode === 'base' ? 'Baseline' : 'Optimistic'}</button>)}
+            </div>
           </div>
 
           <div className="overflow-x-auto hairline-card p-5" data-testid="scenario-decision-table">
@@ -164,7 +226,10 @@ export default function CompareView({ scenarios, asm, onUse, onDelete }: Props) 
             </section>
           )}
 
-          {showVisuals && <div className="hairline-card p-5" data-testid="scenario-trend"><h3 className="font-display text-lg font-semibold">{HORIZON}-year trend</h3><p className="mt-1 text-sm text-muted-foreground">The same two scenarios as the decision table above.</p><ScenarioLines scenarios={selectedResults} /></div>}
+          <DeltaYearPanel scenarios={selectedResults} year={compareYear} setYear={setCompareYear} />
+          <MilestonePanel scenarios={selectedResults} />
+
+          {showVisuals && <div className="hairline-card p-5" data-testid="scenario-trend"><h3 className="font-display text-lg font-semibold">{HORIZON}-year trend</h3><p className="mt-1 text-sm text-muted-foreground">The same scenarios as the decision table above. Baseline is dashed; proposed scenarios are solid.</p><ScenarioLines scenarios={selectedResults} baselineLetter={leftLetter} /></div>}
         </>
       )}
     </div>

@@ -87,7 +87,7 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
     <div className="plan-summary mx-auto max-w-3xl px-4 py-8 text-foreground">
       {/* ---- Title block ---- */}
       <header className="ps-section border-b-2 border-foreground/70 pb-4">
-        <h1 className="font-display text-3xl font-bold">Lottery Trust Stack — Plan Summary</h1>
+        <h1 className="font-display text-3xl font-bold">Lottery Winners guide — Plan Summary</h1>
         <p className="mt-2 text-muted-foreground">
           Prepared {today} · {st.name} · {FILING_LABEL[inp.filing]} · {residencyLabel(inp)}
         </p>
@@ -326,7 +326,7 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
           conversation with a licensed attorney and CPA who can review your actual facts. Figures are estimates on the
           assumptions above and will differ from real-world results.
         </p>
-        <p className="mt-2">Prepared {today} with the Lottery Trust Stack planner.</p>
+        <p className="mt-2">Prepared {today} with the Lottery Winners guide planner.</p>
       </footer>
     </div>
   );

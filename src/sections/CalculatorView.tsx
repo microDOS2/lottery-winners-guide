@@ -8,10 +8,15 @@ import { Stat, Field, SectionTitle, Tip, Explainer, Limit, Chips } from '../comp
 import { downloadPlan } from '../lib/download';
 import AssumptionsPanel from '../components/AssumptionsPanel';
 import ReportsPanel from '../components/ReportsPanel';
+import DashboardOptions from '../components/DashboardOptions';
+import AmountControl from '../components/AmountControl';
+import { loadControlMode, loadLayoutMode, type ControlMode, type LayoutMode } from '../lib/options';
+import { GoalFirstPanel, MobileSummaryPanel, ScenarioFirstPanel, TimelineEventsPanel, WorkspaceNav } from '../components/DashboardPanels';
 
 import FlowLive from '../components/FlowLive';
 import type { EntityItem } from '../lib/entities';
-import { ScenarioLines, ScenarioBars, useScenarioResults } from '../components/CompareCharts';
+import { ScenarioLines, ScenarioBars } from '../components/CompareCharts';
+import { useScenarioResults } from '../hooks/useScenarioResults';
 
 import { STRATEGIES } from '../lib/content';
 import DrawSchedule from './DrawSchedule';
@@ -41,6 +46,7 @@ interface Props {
   dismissNotice: () => void;
   undoNotice: () => void;
   onOpenLibrary: () => void;
+  onOpenCompare: () => void;
 }
 
 const LETTERS = 'ABCDE';
@@ -70,9 +76,21 @@ export default function CalculatorView(p: Props) {
   const { inputs: inp, result: r, asm } = p;
   const [copied, setCopied] = useState(false);
   const [customizing, setCustomizing] = useState(false);
+  const [layoutMode, setLayoutModeState] = useState<LayoutMode>(loadLayoutMode);
+  const [controlMode, setControlModeState] = useState<ControlMode>(loadControlMode);
+  const [workspace, setWorkspace] = useState<'plan' | 'schedule' | 'compare'>('plan');
+  const [reportYear, setReportYear] = useState<number | null>(null);
   const [layout, setLayoutRaw] = useState<Layout>(loadLayout);
   const [reserveNowSelected, setReserveNowSelected] = useState(false);
   const reserveTiming = inp.entity4 > 0 || reserveNowSelected ? 'now' : 'later';
+  const setLayoutMode = (mode: LayoutMode) => {
+    setLayoutModeState(mode);
+    try { localStorage.setItem('lotteryStack.layoutMode', mode); } catch { /* ignore */ }
+  };
+  const setControlMode = (mode: ControlMode) => {
+    setControlModeState(mode);
+    try { localStorage.setItem('lotteryStack.controlMode', mode); } catch { /* ignore */ }
+  };
 
   const setLayout = (l: Layout) => {
     setLayoutRaw(l);
@@ -136,14 +154,19 @@ export default function CalculatorView(p: Props) {
     </div>
   );
 
-  return (
-    <div className="mx-auto max-w-5xl space-y-10">
+  const sharedHeader = (
+    <>
       {scenarioButtons}
       {p.notice && <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-primary/40 bg-accent px-4 py-3 text-sm"><p>{p.notice.text}</p><div className="flex gap-2">{p.notice.undo && <button type="button" onClick={p.undoNotice} className="rounded-md bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground cursor-pointer">Undo</button>}<button type="button" onClick={p.dismissNotice} className="rounded-md px-3 py-1.5 text-sm text-muted-foreground cursor-pointer">Dismiss</button></div></div>}
 
       <SectionTitle num="01" title={<>Your plan, <span className="sig-italic">one step at a time</span></>} blurb="Edit a choice and watch the outcome strip and full 30-year schedule change immediately. Each group of answers is followed directly by its result." />
+      <DashboardOptions layout={layoutMode} setLayout={setLayoutMode} control={controlMode} setControl={setControlMode} />
       <OutcomeStrip inp={inp} r={r} />
+    </>
+  );
 
+  const renderPlanSections = () => (
+    <>
       <FlowSection step="1" title="Start with the winnings" purpose="The prize and the first tax bill come before every other decision.">
         <div className="hairline-card space-y-4 p-5 no-print">
           <div className="flex items-center justify-between"><h3 className="font-display text-lg font-semibold">Your numbers</h3><Tip text="Clears the prize and puts every input back to the start."><button onClick={() => { setReserveNowSelected(false); p.resetAll(); }} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary cursor-pointer"><RotateCcw className="h-3 w-3" /> Reset</button></Tip></div>
@@ -152,8 +175,7 @@ export default function CalculatorView(p: Props) {
           </Field>
           {st.code === 'CA' && <p className="text-[13px] leading-snug text-muted-foreground">State tax is $0 only for a California Lottery prize bought in California. An out-of-state ticket is taxed, and later investment income is still taxed.</p>}
           <div data-tour="amount"><Field label="Prize amount ($)" tip="The cash option, or what is left if tax is already paid. Not the advertised jackpot." more="assumptions" help={inp.basis === 'gross' ? 'The cash amount before tax.' : 'Money already in hand after tax.'}>
-            <input type="number" className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-num" value={inp.amount || ''} min={0} step={100000} onChange={(e) => set('amount', +e.target.value || 0)} />
-            <Chips chips={[{ label: '$5M', value: 5000000 }, { label: '$18M', value: 18000000 }, { label: '$100M', value: 100000000 }]} value={inp.amount} onChange={(v) => set('amount', v)} hint="Examples only. Type the gross cash option or the net pool, matching Before/After tax." />
+            <AmountControl label="Prize amount ($)" value={inp.amount} onChange={(v) => set('amount', v)} totalMoney={r.core} mode={controlMode} purpose="prize" chips={[{ label: '$5M', value: 5000000 }, { label: '$18M', value: 18000000 }, { label: '$100M', value: 100000000 }]} hint="Examples only. Type the gross cash option or the net pool, matching Before/After tax." />
           </Field></div>
           <div className="flex gap-2">{(['gross', 'net'] as const).map((b) => <Tip key={b} text={b === 'gross' ? 'The number is the cash option before tax. The calculator subtracts tax.' : 'The number is money you already have. Tax is not subtracted again.'} more="assumptions"><button onClick={() => set('basis', b)} className={`flex-1 rounded-md border px-3 py-2 text-sm cursor-pointer ${inp.basis === b ? 'border-primary bg-accent text-accent-foreground font-medium' : 'border-input bg-card text-muted-foreground'}`}>{b === 'gross' ? 'Before tax' : 'After tax'}</button></Tip>)}</div>
           <Field label="Filing status" help="Used only for the federal estimate on the prize."><select className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm" value={inp.filing} onChange={(e) => set('filing', e.target.value as Inputs['filing'])}><option value="single">Single</option><option value="mfj">Married filing jointly</option></select></Field>
@@ -169,8 +191,7 @@ export default function CalculatorView(p: Props) {
       <FlowSection step="2" title="Choose the life it pays for" purpose="Set the spending target and its shape. The answer appears directly below the controls.">
         <div className="hairline-card space-y-4 p-5 no-print">
           <div data-tour="spend"><Field label="How much you want to spend each year" tip="The check you want from year 2 on. If it is bigger than what the investments can pay, the pile gets spent." more="trade" help="The exact amount, in dollars.">
-            <input type="number" className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-num" value={inp.spend || ''} min={0} step={1} onChange={(e) => set('spend', +e.target.value || 0)} />
-            <Chips chips={[{ label: '$100K/yr', value: 100000 }, { label: '$400K/yr', value: 400000 }, { label: '$1M/yr', value: 1000000 }]} value={inp.spend} onChange={(v) => set('spend', v)} hint="What you want to live on each year. This is a target, not a forced withdrawal." />
+            <AmountControl label="How much you want to spend each year" value={inp.spend} onChange={(v) => set('spend', v)} totalMoney={r.core} mode={controlMode} purpose="spend" chips={[{ label: '$100K/yr', value: 100000 }, { label: '$400K/yr', value: 400000 }, { label: '$1M/yr', value: 1000000 }]} hint="What you want to live on each year. This is a target, not a forced withdrawal." rate={r.blendedDraw} />
           </Field></div>
           <Field label="How much should be left at the end?" help="Choose a legacy goal. This does not change your yearly draw unless you deliberately use the solved amount.">
             <select className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm" value={inp.leaveTarget} onChange={(e) => applyLeaveTarget(e.target.value)}><option value="max">As much as possible</option><option value="75">Leave 75% of the core</option><option value="50">Leave half the core</option><option value="25">Leave 25% of the core</option><option value="0">Spend it all (or close to it)</option></select>
@@ -190,7 +211,7 @@ export default function CalculatorView(p: Props) {
             <button type="button" onClick={() => { setReserveNowSelected(false); set('entity4', 0); }} className={`rounded-md border px-4 py-3 text-left text-sm cursor-pointer ${reserveTiming === 'later' ? 'border-primary bg-accent font-medium' : 'border-input bg-card text-muted-foreground'}`}>No year-1 purchase — keep it invested</button>
             <button type="button" onClick={() => setReserveNowSelected(true)} className={`rounded-md border px-4 py-3 text-left text-sm cursor-pointer ${reserveTiming === 'now' ? 'border-primary bg-accent font-medium' : 'border-input bg-card text-muted-foreground'}`}>Year-1 purchase — set cash aside now</button>
           </div>
-          {reserveTiming === 'now' && <Field label="Cash needed in the first 12 months ($)" help="This amount comes out of the after-tax pool now and is held by Entity #4 for the purchase. It is not invested in the three engines."><input type="number" className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-num" value={inp.entity4 || ''} min={0} step={50000} onChange={(e) => set('entity4', +e.target.value || 0)} /><Chips chips={[{ label: '$500K', value: 500000 }, { label: '$1.5M', value: 1500000 }, { label: '$3M', value: 3000000 }]} value={inp.entity4} onChange={(v) => set('entity4', v)} hint="Use only for a purchase expected in year 1. Enter $0 if you are not buying yet." /></Field>}
+          {reserveTiming === 'now' && <Field label="Cash needed in the first 12 months ($)" help="This amount comes out of the after-tax pool now and is held by Entity #4 for the purchase. It is not invested in the three engines."><AmountControl label="Cash needed in the first 12 months ($)" value={inp.entity4} onChange={(v) => set('entity4', v)} totalMoney={r.core} mode={controlMode} purpose="purchase" chips={[{ label: '$500K', value: 500000 }, { label: '$1.5M', value: 1500000 }, { label: '$3M', value: 3000000 }]} hint="Use only for a purchase expected in year 1. Enter $0 if you are not buying yet." /></Field>}
           {reserveTiming === 'later' && <p className="rounded-md bg-secondary px-3 py-2 text-sm text-muted-foreground">Nothing is reserved for property or vehicles now, so this choice does not reduce today’s investment core.</p>}
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -229,9 +250,15 @@ export default function CalculatorView(p: Props) {
         <button title="Copies a link that reopens these exact numbers." onClick={share} className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground cursor-pointer">{copied ? <><Check className="h-4 w-4" /> Link copied</> : <><Link2 className="h-4 w-4" /> Copy shareable link</>}</button>
       </FlowSection>
 
-      <DrawSchedule inputs={inp} setInputs={p.setInputs} result={r} asm={asm} />
-      <ReportsPanel r={r} inp={inp} asm={asm} scenarios={p.scenarios} />
+  </>);
+  const renderScheduleSections = () => (
+    <>
+      <DrawSchedule inputs={inp} setInputs={p.setInputs} result={r} asm={asm} controlMode={controlMode} />
+      <ReportsPanel r={r} inp={inp} asm={asm} scenarios={p.scenarios} allowTrend={layoutMode !== 'table'} selectedYear={reportYear} onSelectYear={setReportYear} />
 
+  </>);
+  const renderDetailSections = () => (
+    <>
       <FlowSection step="6" title="Inspect the detailed results" purpose="Reorder these detail sections if you like. Nothing is hidden, and every number above remains editable.">
         <div className="flex justify-end no-print"><button onClick={() => setCustomizing(!customizing)} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm cursor-pointer ${customizing ? 'border-primary bg-accent' : 'border-input text-muted-foreground'}`}><Settings2 className="h-3.5 w-3.5" /> {customizing ? 'Done reordering' : 'Reorder detail sections'}</button></div>
         {layout.order.map((id, idx, arr) => {
@@ -239,6 +266,35 @@ export default function CalculatorView(p: Props) {
           return <div key={id}>{customizing && <div className="mb-1.5 flex items-center gap-1.5 text-sm text-muted-foreground"><span className="font-mono uppercase tracking-wider">{meta.title}</span><button onClick={() => move(id, -1)} disabled={idx === 0} className="rounded p-1 disabled:opacity-30 cursor-pointer" aria-label={`Move ${meta.title} up`}><ArrowUp className="h-3.5 w-3.5" /></button><button onClick={() => move(id, 1)} disabled={idx === arr.length - 1} className="rounded p-1 disabled:opacity-30 cursor-pointer" aria-label={`Move ${meta.title} down`}><ArrowDown className="h-3.5 w-3.5" /></button></div>}<p className="mb-2 max-w-[75ch] text-[13px] leading-snug text-muted-foreground">{meta.purpose}</p>{sectionNode(id)}</div>;
         })}
       </FlowSection>
+  </>);
+
+  return (
+    <div className={layoutMode === 'split' ? 'mx-auto max-w-[1500px] space-y-10' : 'mx-auto max-w-5xl space-y-10'}>
+      {sharedHeader}
+      {layoutMode === 'workspaces' && <WorkspaceNav workspace={workspace} setWorkspace={setWorkspace} />}
+      {layoutMode === 'goal' && <GoalFirstPanel inp={inp} r={r} setInputs={p.setInputs} />}
+      {layoutMode === 'scenario' && <ScenarioFirstPanel scenarios={p.scenarios} r={r} onCompare={p.onOpenCompare} />}
+      {layoutMode === 'timeline' && <TimelineEventsPanel events={inp.drawEvents ?? {}} onSelectYear={(year) => { setReportYear(year); document.getElementById('reports-title')?.scrollIntoView({ block: 'start' }); }} />}
+      {layoutMode === 'mobile' && <MobileSummaryPanel inp={inp} r={r} />}
+
+      {layoutMode === 'workspaces' ? (
+        <>
+          {workspace === 'plan' && renderPlanSections()}
+          {workspace === 'schedule' && renderScheduleSections()}
+          {workspace === 'compare' && <ScenarioCompare {...p} scenarioResults={scenarioResults} />}
+        </>
+      ) : layoutMode === 'split' ? (
+        <div className="grid gap-8 xl:grid-cols-[360px_minmax(0,1fr)]">
+          <div className="space-y-10">{renderPlanSections()}</div>
+          <div className="space-y-6">{renderScheduleSections()}{renderDetailSections()}</div>
+        </div>
+      ) : (
+        <>
+          {renderPlanSections()}
+          {renderScheduleSections()}
+          {renderDetailSections()}
+        </>
+      )}
     </div>
   );
 }

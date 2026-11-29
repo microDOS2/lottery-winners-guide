@@ -9,6 +9,9 @@ interface Props {
   inp: Inputs;
   asm: Assumptions;
   scenarios: (ScenarioSlot | null)[];
+  allowTrend?: boolean;
+  selectedYear?: number | null;
+  onSelectYear?: (year: number) => void;
 }
 
 const COLUMN_DEFS = [
@@ -33,10 +36,12 @@ function downloadBlob(filename: string, content: string, type: string) {
   URL.revokeObjectURL(url);
 }
 
-export default function ReportsPanel({ r, inp, asm, scenarios }: Props) {
+export default function ReportsPanel({ r, inp, asm, scenarios, allowTrend = true, selectedYear: controlledYear, onSelectYear }: Props) {
   const [columns, setColumns] = useState<ColumnKey[]>(COLUMN_DEFS.map((c) => c.key));
   const [showTrend, setShowTrend] = useState(false);
-  const [selectedYear, setSelectedYear] = useState<number | null>(null);
+  const [internalYear, setInternalYear] = useState<number | null>(null);
+  const selectedYear = onSelectYear ? controlledYear ?? null : internalYear;
+  const setSelectedYear = (year: number) => onSelectYear ? onSelectYear(year) : setInternalYear(year);
   const visibleColumns = COLUMN_DEFS.filter((c) => columns.includes(c.key));
   const selectedRow = selectedYear === null ? undefined : r.projection[selectedYear - 1];
   const trendData = useMemo(() => r.projection.map((row, i) => ({
@@ -79,7 +84,7 @@ export default function ReportsPanel({ r, inp, asm, scenarios }: Props) {
           <p className="mt-1 max-w-[72ch] text-sm leading-relaxed text-muted-foreground">Every row updates as you make choices. Click a year to link it to the optional trend. The table is always visible; the trend is optional.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setShowTrend((v) => !v)} aria-pressed={showTrend} className={`rounded-md border px-3 py-1.5 text-sm cursor-pointer ${showTrend ? 'border-primary bg-accent font-medium' : 'border-input text-muted-foreground'}`}>{showTrend ? 'Hide trend' : 'Show trend'}</button>
+          {allowTrend && <button type="button" onClick={() => setShowTrend((v) => !v)} aria-pressed={showTrend} className={`rounded-md border px-3 py-1.5 text-sm cursor-pointer ${showTrend ? 'border-primary bg-accent font-medium' : 'border-input text-muted-foreground'}`}>{showTrend ? 'Hide trend' : 'Show trend'}</button>}
           <button type="button" onClick={exportRows} className="rounded-md border border-input px-3 py-1.5 text-sm cursor-pointer">CSV</button>
           <button type="button" onClick={exportJson} className="rounded-md border border-input px-3 py-1.5 text-sm cursor-pointer">JSON</button>
           <button type="button" title={`Download the full plan and ${HORIZON}-year schedule`} onClick={() => downloadPlan(inp, asm, r, scenarios)} className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground cursor-pointer">Download plan</button>
@@ -93,7 +98,7 @@ export default function ReportsPanel({ r, inp, asm, scenarios }: Props) {
         ))}
       </div>
 
-      {showTrend && (
+      {allowTrend && showTrend && (
         <div className="mt-4 rounded-md border border-input p-2" data-testid="reports-trend">
           <ResponsiveContainer width="100%" height={260}>
             <LineChart data={trendData} onClick={(state: TrendClickState) => {
