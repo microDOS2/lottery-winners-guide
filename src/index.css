@@ -1,0 +1,148 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Warm editorial palette */
+    --background: 36 33% 96%;        /* warm cream #FAF7F1 */
+    --foreground: 25 55% 10%;        /* deep espresso */
+    --card: 40 60% 99%;              /* #FFFDF9 warm paper */
+    --card-foreground: 25 55% 10%;
+    --popover: 40 60% 99%;
+    --popover-foreground: 25 55% 10%;
+    --primary: 13 62% 48%;           /* deeper coral #C8472F for AA contrast */
+    --primary-foreground: 40 60% 98%;
+    --secondary: 36 33% 93%;         /* deeper cream #F6F1EA */
+    --secondary-foreground: 25 55% 12%;
+    --muted: 36 20% 92%;
+    --muted-foreground: 33 9% 38%;   /* warm brown gray #6B6359 */
+    --accent: 14 71% 93%;            /* coral tint #FBE7E0 */
+    --accent-foreground: 13 62% 40%;
+    --destructive: 0 71% 45%;        /* warm red #C42121 */
+    --destructive-foreground: 40 60% 98%;
+    --border: 38 28% 86%;            /* #E6DFD3 hairline */
+    --input: 38 28% 82%;
+    --ring: 9 76% 59%;
+    --radius: 0.75rem;
+
+    /* Custom semantic tokens */
+    --success: 99 32% 36%;           /* warm olive green #4C7A3F */
+    --success-tint: 99 30% 93%;
+    --gold: 40 63% 55%;              /* #D9A441 */
+    --gold-tint: 40 63% 94%;
+    --espresso-soft: 27 30% 22%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+    font-size: 18px;
+    line-height: 1.65;
+    overflow-x: hidden;
+  }
+  p, li, span, label, legend, h1, h2, h3, h4, button, a, div {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Fraunces', Georgia, 'Times New Roman', serif;
+    letter-spacing: -0.02em;
+  }
+
+  .font-num {
+    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    background: hsl(14 71% 88%);
+  }
+
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+}
+
+@layer components {
+  /* Monospace eyebrow badge + uppercase label */
+  .eyebrow {
+    @apply inline-flex items-center gap-2 font-mono text-[13px] font-medium uppercase;
+    letter-spacing: 0.08em;
+    color: hsl(var(--primary));
+  }
+  .eyebrow .eyebrow-num {
+    @apply inline-flex h-7 min-w-7 items-center justify-center rounded px-2 text-[13px];
+    background: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+  }
+
+  .hairline-card {
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    box-shadow: 0 2px 8px rgba(33, 12, 2, 0.04);
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .sig-italic {
+    font-style: italic;
+    color: hsl(var(--primary));
+  }
+
+  .stat-good { color: hsl(var(--success)); }
+  .stat-warm { color: hsl(var(--primary)); }
+}
+
+@layer utilities {
+  .text-balance { text-wrap: balance; }
+}
+
+@media print {
+  body { background: white; }
+  .no-print { display: none !important; }
+}
+
+/* Larger readable text */
+.text-sm { font-size: 17px !important; line-height: 1.6 !important; }
+.text-xs { font-size: 15px !important; line-height: 1.5 !important; }
+.text-\[12px\] { font-size: 15px !important; }
+.text-\[12\.5px\] { font-size: 15.5px !important; }
+.text-\[13px\] { font-size: 16px !important; }
+.text-\[13\.5px\] { font-size: 16.5px !important; }
+.text-\[14px\] { font-size: 17px !important; }
+.text-\[14\.5px\] { font-size: 17.5px !important; }
+.text-\[15px\] { font-size: 18px !important; }
+body { font-size: 18px; line-height: 1.7; }
+
+/* Contain text inside cards and main areas */
+.hairline-card, main, section, article, fieldset, label, td, th {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.hairline-card p, .hairline-card li, .hairline-card span, .hairline-card legend, td, th {
+  max-width: 100%;
+}
+table { font-size: 16px; }
+td, th { padding: 0.5rem 0.6rem; }
+
+.tour-highlight {
+  outline: 3px solid hsl(var(--primary));
+  outline-offset: 4px;
+  border-radius: 10px;
+  box-shadow: 0 0 0 10px hsl(var(--accent));
+  transition: outline 0.2s ease-out;
+}
