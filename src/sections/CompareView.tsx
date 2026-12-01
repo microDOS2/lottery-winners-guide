@@ -22,29 +22,29 @@ const ppliFeeLabel = (i: Inputs) => i.ppliEnabled === false ? 'Off' : i.ppliFeeM
 
 const METRICS: Array<{ label: string; value: (r: ReturnType<typeof computeStack>) => number; lowerIsBetter?: boolean }> = [
   { label: 'After-tax pool', value: (r) => r.net },
-  { label: 'Invested in the stack', value: (r) => r.core },
-  { label: 'Safe to take per year', value: (r) => r.capacity },
-  { label: 'Planned draw, year 2', value: (r) => r.plannedDrawY2 },
-  { label: 'Fees + tax drag over 30 years', value: (r) => r.projection.reduce((a, b) => a + b.fees, 0), lowerIsBetter: true },
-  { label: 'Pile at year 10', value: (r) => r.projection[9]?.end ?? 0 },
-  { label: 'Pile at year 30', value: (r) => r.stackEnd },
+  { label: 'Amount invested', value: (r) => r.core },
+  { label: 'Yearly cash estimate', value: (r) => r.capacity },
+  { label: 'Planned withdrawal, year 2', value: (r) => r.plannedDrawY2 },
+  { label: 'Fees + tax cost over 30 years', value: (r) => r.projection.reduce((a, b) => a + b.fees, 0), lowerIsBetter: true },
+  { label: 'Balance at year 10', value: (r) => r.projection[9]?.end ?? 0 },
+  { label: 'Balance at year 30', value: (r) => r.stackEnd },
   { label: 'Edge over a taxable account', value: (r) => r.advantage },
-  { label: 'Total drawn over 30 years', value: (r) => r.cumCash },
+  { label: 'Total withdrawn over 30 years', value: (r) => r.cumCash },
 ];
 
 function inputDifferences(a: ScenarioWithResult, b: ScenarioWithResult): Array<[string, string, string]> {
   const rows: Array<[string, (s: ScenarioWithResult) => string]> = [
     ['Prize amount', (s) => fmtCompact(s.inputs.amount)],
     ['Spending target', (s) => fmtCompact(s.inputs.spend)],
-    ['Draw style', (s) => s.inputs.flatDraw ? 'Flat' : 'Grows with prices'],
+    ['Withdrawal style', (s) => s.inputs.flatDraw ? 'Flat' : 'Grows with prices'],
     ['Residency', (s) => residencyLabel(s.inputs)],
-    ['Dial (0 grow · 100 spend)', (s) => String(s.inputs.dial)],
+    ['Income dial (0 = growth, 100 = income)', (s) => String(s.inputs.dial)],
     ['Bonds / insurance / stocks', (s) => `${Math.round(s.result.weights.a * 100)} / ${Math.round(s.result.weights.b * 100)} / ${Math.round(s.result.weights.c * 100)}`],
-    ['PPLI', (s) => s.inputs.ppliEnabled === false ? 'Off' : 'On'],
-    ['PPLI charge', (s) => ppliFeeLabel(s.inputs)],
+    ['Life insurance (PPLI)', (s) => s.inputs.ppliEnabled === false ? 'Off' : 'On'],
+    ['Insurance charge', (s) => ppliFeeLabel(s.inputs)],
     ['Annual professional costs', (s) => fmtCompact(s.inputs.annualAdmin)],
     ['Setup cost', (s) => fmtCompact(s.inputs.setupCost)],
-    ['Custom draw years', (s) => String(Object.keys(s.inputs.drawOverrides ?? {}).length)],
+    ['Custom withdrawal years', (s) => String(Object.keys(s.inputs.drawOverrides ?? {}).length)],
     ['Named events', (s) => String(Object.keys(s.inputs.drawEvents ?? {}).length)],
   ];
   return rows.map(([label, fn]): [string, string, string] => [label, fn(a), fn(b)]).filter(([, av, bv]) => av !== bv);
@@ -54,13 +54,13 @@ function DeltaYearPanel({ scenarios, year, setYear }: { scenarios: ScenarioWithR
   const rows: Array<[string, (r: ReturnType<typeof computeStack>['projection'][number]) => number]> = [
     ['Cash to you', (row) => row.cash],
     ['Ending balance', (row) => row.end],
-    ['Fees + tax drag', (row) => row.fees],
-    ['Estimated capacity', (row) => row.capacity],
+    ['Fees + tax cost', (row) => row.fees],
+    ['Estimated yearly cash', (row) => row.capacity],
   ];
   return (
     <section className="hairline-card p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h3 className="font-display text-lg font-semibold">Per-year delta</h3><p className="mt-1 text-sm text-muted-foreground">Exact values for the selected year, with proposed-minus-baseline differences.</p></div>
+        <div><h3 className="font-display text-lg font-semibold">Per-year difference</h3><p className="mt-1 text-sm text-muted-foreground">Exact values for the selected year, with proposed-minus-starting-point differences.</p></div>
         <label className="text-[12px] font-medium text-muted-foreground">Year<select aria-label="Comparison year" value={year} onChange={(e) => setYear(+e.target.value)} className="ml-2 rounded-md border border-input bg-card px-2 py-1 text-sm font-normal">{Array.from({ length: HORIZON }, (_, i) => i + 1).map((y) => <option key={y} value={y}>{y}</option>)}</select></label>
       </div>
       <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[640px] text-sm"><thead><tr className="text-left text-[12px] text-muted-foreground"><th className="py-2 pr-4 font-medium">Metric</th>{scenarios.map((s) => <th key={s.letter} className="py-2 pr-4 text-right font-medium">{s.letter}</th>)}{scenarios.length > 1 && <th className="py-2 pr-4 text-right font-medium">{scenarios[1].letter} − {scenarios[0].letter}</th>}</tr></thead><tbody>
@@ -75,7 +75,7 @@ function MilestonePanel({ scenarios }: { scenarios: ScenarioWithResult[] }) {
   return (
     <section className="hairline-card p-5">
       <h3 className="font-display text-lg font-semibold">Named events on the timeline</h3>
-      {events.length === 0 ? <p className="mt-1 text-sm text-muted-foreground">No named events in these scenarios. Add one in the draw workbench to explain a large withdrawal year.</p> : <div className="mt-3 flex flex-wrap gap-2">{events.map((event, i) => <span key={`${event.scenario}-${event.year}-${i}`} className="rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-[13px] text-primary">Year {event.year} · {event.label} · Scenario {event.scenario}</span>)}</div>}
+      {events.length === 0 ? <p className="mt-1 text-sm text-muted-foreground">No named events in these scenarios. Add one in the withdrawal workbench to explain a large withdrawal year.</p> : <div className="mt-3 flex flex-wrap gap-2">{events.map((event, i) => <span key={`${event.scenario}-${event.year}-${i}`} className="rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-[13px] text-primary">Year {event.year} · {event.label} · Scenario {event.scenario}</span>)}</div>}
     </section>
   );
 }
@@ -136,7 +136,7 @@ export default function CompareView({ scenarios, asm, onUse, onDelete }: Props) 
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <SectionTitle num="03" title={<>Your setups, <span className="sig-italic">side by side</span></>} blurb={`Compare up to three plans on yearly cash, fees, year-10 and year-${HORIZON} outcomes, depletion, and exact input differences. Optional visuals use the same data.`} />
+      <SectionTitle num="03" title={<>Your setups, <span className="sig-italic">side by side</span></>} blurb={`Compare up to three plans on yearly cash, fees, year-10 and year-${HORIZON} outcomes, whether the money runs out, and exact input differences. Optional visuals use the same data.`} />
 
       {saved.length === 0 ? (
         <div className="hairline-card p-5">
@@ -155,8 +155,8 @@ export default function CompareView({ scenarios, asm, onUse, onDelete }: Props) 
 
           <div className="hairline-card space-y-3 p-4">
             <div className="flex flex-wrap items-center gap-3">
-              <label className="text-[12px] font-medium text-muted-foreground">Baseline (dashed)
-                <select aria-label="Baseline scenario" value={leftLetter} onChange={(e) => setLeft(e.target.value)} className="ml-2 rounded-md border border-input bg-card px-3 py-2 text-sm font-normal text-foreground">{saved.map((s) => <option key={s.letter} value={s.letter}>{names[s.letter] || `Scenario ${s.letter}`}</option>)}</select>
+              <label className="text-[12px] font-medium text-muted-foreground">Starting plan (dashed)
+                <select aria-label="Starting plan scenario" value={leftLetter} onChange={(e) => setLeft(e.target.value)} className="ml-2 rounded-md border border-input bg-card px-3 py-2 text-sm font-normal text-foreground">{saved.map((s) => <option key={s.letter} value={s.letter}>{names[s.letter] || `Scenario ${s.letter}`}</option>)}</select>
               </label>
               <label className="text-[12px] font-medium text-muted-foreground">Proposed (solid)
                 <select aria-label="Proposed scenario" value={rightLetter} onChange={(e) => setRight(e.target.value)} className="ml-2 rounded-md border border-input bg-card px-3 py-2 text-sm font-normal text-foreground">{saved.map((s) => <option key={s.letter} value={s.letter}>{names[s.letter] || `Scenario ${s.letter}`}</option>)}</select>
@@ -169,7 +169,7 @@ export default function CompareView({ scenarios, asm, onUse, onDelete }: Props) 
             </div>
             <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
               <span>Forecast assumptions:</span>
-              {(['pessimistic', 'base', 'optimistic'] as const).map((mode) => <button key={mode} type="button" onClick={() => setForecastMode(mode)} aria-pressed={forecastMode === mode} className={`rounded-full border px-2.5 py-1 cursor-pointer ${forecastMode === mode ? 'border-primary bg-accent font-medium' : 'border-input'}`}>{mode === 'pessimistic' ? 'Pessimistic' : mode === 'base' ? 'Baseline' : 'Optimistic'}</button>)}
+              {(['pessimistic', 'base', 'optimistic'] as const).map((mode) => <button key={mode} type="button" onClick={() => setForecastMode(mode)} aria-pressed={forecastMode === mode} className={`rounded-full border px-2.5 py-1 cursor-pointer ${forecastMode === mode ? 'border-primary bg-accent font-medium' : 'border-input'}`}>{mode === 'pessimistic' ? 'Pessimistic' : mode === 'base' ? 'Starting assumptions' : 'Optimistic'}</button>)}
             </div>
           </div>
 
@@ -178,7 +178,7 @@ export default function CompareView({ scenarios, asm, onUse, onDelete }: Props) 
               <thead>
                 <tr className="text-left text-xs text-muted-foreground">
                   <th className="py-2 pr-4 font-medium">What you’re comparing</th>
-                  {selectedResults.map((s) => <th key={s.letter} className="py-2 pr-4 text-right font-medium"><span className="inline-flex items-center gap-1"><input value={names[s.letter] ?? ''} placeholder={s.letter} onChange={(e) => rename(s.letter, e.target.value)} className="w-16 rounded border border-transparent bg-transparent px-1 text-right font-num text-[13px] font-semibold hover:border-input focus:border-input" aria-label={`Name scenario ${s.letter}`} />{s.letter === bestLetter && <Crown className="h-3.5 w-3.5 text-success" aria-label={`Biggest ${HORIZON}-year pile`} />}</span></th>)}
+                  {selectedResults.map((s) => <th key={s.letter} className="py-2 pr-4 text-right font-medium"><span className="inline-flex items-center gap-1"><input value={names[s.letter] ?? ''} placeholder={s.letter} onChange={(e) => rename(s.letter, e.target.value)} className="w-16 rounded border border-transparent bg-transparent px-1 text-right font-num text-[13px] font-semibold hover:border-input focus:border-input" aria-label={`Name scenario ${s.letter}`} />{s.letter === bestLetter && <Crown className="h-3.5 w-3.5 text-success" aria-label={`Largest balance at year ${HORIZON}`} />}</span></th>)}
                   {rightScenario && <th className="py-2 pr-4 text-right font-medium">{rightScenario.letter} − {leftScenario!.letter}</th>}
                 </tr>
               </thead>
@@ -197,10 +197,10 @@ export default function CompareView({ scenarios, asm, onUse, onDelete }: Props) 
                 </tr>
                 {([
                   ['Spending target', (s: ScenarioWithResult) => fmtCompact(s.inputs.spend)],
-                  ['Draw style', (s: ScenarioWithResult) => s.inputs.flatDraw ? 'Flat' : 'Grows with prices'],
+                  ['Withdrawal style', (s: ScenarioWithResult) => s.inputs.flatDraw ? 'Flat' : 'Grows with prices'],
                   ['Residency', (s: ScenarioWithResult) => residencyLabel(s.inputs)],
-                  ['Dial (0 grow · 100 spend)', (s: ScenarioWithResult) => String(s.inputs.dial)],
-                  ['Split: bonds / insurance / stocks', (s: ScenarioWithResult) => `${Math.round(s.result.weights.a * 100)} / ${Math.round(s.result.weights.b * 100)} / ${Math.round(s.result.weights.c * 100)}`],
+                  ['Income dial (0 = growth, 100 = income)', (s) => String(s.inputs.dial)],
+                  ['Split: bonds / insurance / stocks', (s) => `${Math.round(s.result.weights.a * 100)} / ${Math.round(s.result.weights.b * 100)} / ${Math.round(s.result.weights.c * 100)}`],
                 ] as const).map(([label, fn]) => (
                   <tr key={label} className="border-t border-border/60"><td className="py-2 pr-4 font-sans text-muted-foreground">{label}</td>{selectedResults.map((s) => <td key={s.letter} className="py-2 pr-4 text-right">{fn(s)}</td>)}{rightScenario && <td className="py-2 pr-4 text-right">{fn(rightScenario) === fn(leftScenario!) ? 'Same' : 'Changed'}</td>}</tr>
                 ))}
@@ -229,7 +229,7 @@ export default function CompareView({ scenarios, asm, onUse, onDelete }: Props) 
           <DeltaYearPanel scenarios={selectedResults} year={compareYear} setYear={setCompareYear} />
           <MilestonePanel scenarios={selectedResults} />
 
-          {showVisuals && <div className="hairline-card p-5" data-testid="scenario-trend"><h3 className="font-display text-lg font-semibold">{HORIZON}-year trend</h3><p className="mt-1 text-sm text-muted-foreground">The same scenarios as the decision table above. Baseline is dashed; proposed scenarios are solid.</p><ScenarioLines scenarios={selectedResults} baselineLetter={leftLetter} /></div>}
+          {showVisuals && <div className="hairline-card p-5" data-testid="scenario-trend"><h3 className="font-display text-lg font-semibold">{HORIZON}-year trend</h3><p className="mt-1 text-sm text-muted-foreground">The same scenarios as the decision table above. The starting plan is dashed; proposed scenarios are solid.</p><ScenarioLines scenarios={selectedResults} baselineLetter={leftLetter} /></div>}
         </>
       )}
     </div>

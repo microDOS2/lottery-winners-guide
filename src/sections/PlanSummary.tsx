@@ -92,7 +92,7 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
           Prepared {today} · {st.name} · {FILING_LABEL[inp.filing]} · {residencyLabel(inp)}
         </p>
         <p className="mt-1 text-muted-foreground">
-          A one-page summary of the plan you built, to hand to your attorney or CPA.
+          A printable summary of the plan you built, to hand to your attorney or certified public accountant (CPA).
         </p>
         <button
           type="button"
@@ -116,7 +116,7 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
               <Row key={label} label={`Less: ${label.toLowerCase()}`} value={`−${fmt(v)}`} sub />
             ))}
             <Row label="Less: year-1 reserve (first-year spending + setup costs)" value={`−${fmt(r.yr1Reserve)}`} sub />
-            <Row label="Investable core" value={fmt(r.core)} strong />
+            <Row label="Invested amount" value={fmt(r.core)} strong />
           </tbody>
         </table>
         {inp.basis === 'net' && (
@@ -128,34 +128,34 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
 
       {/* ---- Allocation ---- */}
       <section className="ps-section mt-8">
-        <h2 className="font-display text-xl font-semibold">How the core is invested</h2>
+        <h2 className="font-display text-xl font-semibold">How the invested amount is allocated</h2>
         <table className="ps-table mt-3 w-full text-base">
           <thead>
             <tr className="text-left text-muted-foreground">
-              <th className="py-1.5 pr-4 font-medium">Engine</th>
+              <th className="py-1.5 pr-4 font-medium">Strategy</th>
               <th className="py-1.5 pr-4 text-right whitespace-nowrap font-medium">Amount</th>
-              <th className="py-1.5 text-right whitespace-nowrap font-medium">Share of core</th>
+              <th className="py-1.5 text-right whitespace-nowrap font-medium">Share of invested amount</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td className="py-1.5 pr-4">Bonds — municipal bond ladder (tax-free interest)</td>
+              <td className="py-1.5 pr-4">Bonds — municipal bonds (generally federally tax-free interest)</td>
               <td className="py-1.5 pr-4 text-right whitespace-nowrap font-num">{fmt(r.muni)}</td>
               <td className="py-1.5 text-right whitespace-nowrap font-num">{r.core > 0 ? pct(r.muni / r.core) : '—'}</td>
             </tr>
             <tr>
-              <td className="py-1.5 pr-4">Insurance — private placement life insurance (tax-free growth and draws)</td>
+              <td className="py-1.5 pr-4">Insurance — private placement life insurance (potential tax-deferred growth and tax-advantaged access when policy rules are met)</td>
               <td className="py-1.5 pr-4 text-right whitespace-nowrap font-num">{fmt(r.ppli)}</td>
               <td className="py-1.5 text-right whitespace-nowrap font-num">{r.core > 0 ? pct(r.ppli / r.core) : '—'}</td>
             </tr>
             <tr>
-              <td className="py-1.5 pr-4">Stocks — direct-indexed equities (growth, tax-managed)</td>
+              <td className="py-1.5 pr-4">Stocks — directly owned individual stocks (growth with tax-loss harvesting)</td>
               <td className="py-1.5 pr-4 text-right whitespace-nowrap font-num">{fmt(r.equity)}</td>
               <td className="py-1.5 text-right whitespace-nowrap font-num">{r.core > 0 ? pct(r.equity / r.core) : '—'}</td>
             </tr>
             {r.sleeveAmount > 0 && sleeveName && (
               <tr>
-                <td className="py-1.5 pr-4">Sleeve — {sleeveName}</td>
+                <td className="py-1.5 pr-4">Optional strategy — {sleeveName}</td>
                 <td className="py-1.5 pr-4 text-right whitespace-nowrap font-num">{fmt(r.sleeveAmount)}</td>
                 <td className="py-1.5 text-right whitespace-nowrap font-num">{pct(r.sleeveAmount / r.core)}</td>
               </tr>
@@ -163,8 +163,8 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
           </tbody>
         </table>
         <p className="mt-3">
-          Safe-to-take capacity: <span className="font-num font-semibold">{fmt(r.capacity)} per year</span> — the most
-          the engines could pay out each year with no tax on that cash. It is a ceiling, not a required draw.
+          Estimated yearly cash: <span className="font-num font-semibold">{fmt(r.capacity)} per year</span> — the estimated amount
+          you can take out each year while keeping your original investment intact, under the current assumptions. It is not a required withdrawal or a guarantee.
         </p>
         {r.ppli > 0 && !r.qpOk && (
           <p className="mt-1 text-muted-foreground">
@@ -173,8 +173,8 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
         )}
         {!r.sustainable && inp.spend > 0 && (
           <p className="mt-1 text-muted-foreground">
-            Note: your yearly spending target of {fmt(inp.spend)} is above the {fmt(r.capacity)} capacity, so the plan
-            dips into principal on these assumptions.
+            Note: your yearly spending target of {fmt(inp.spend)} is above the {fmt(r.capacity)} estimated yearly cash, so the plan
+            uses the original investment on these assumptions.
           </p>
         )}
       </section>
@@ -222,11 +222,11 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
             <tbody className="font-num">
               {([
                 ['Net after-tax', (x: StackResult) => fmt(x.net)],
-                ['Investable core', (x: StackResult) => fmt(x.core)],
-                ['Safe to take /yr', (x: StackResult) => fmt(x.capacity)],
-                ['Left after 25 yrs', (x: StackResult) => fmt(x.projection[24]?.end ?? 0)],
-                [`Left after ${HORIZON} yrs`, (x: StackResult) => fmt(x.stackEnd)],
-                ['Edge over plain taxable account', (x: StackResult) => fmt(x.advantage)],
+                ['Invested amount', (x: StackResult) => fmt(x.core)],
+                ['Yearly cash estimate', (x: StackResult) => fmt(x.capacity)],
+                ['Balance at year 25', (x: StackResult) => fmt(x.projection[24]?.end ?? 0)],
+                [`Balance at year ${HORIZON}`, (x: StackResult) => fmt(x.stackEnd)],
+                ['Estimated advantage over taxable account', (x: StackResult) => fmt(x.advantage)],
               ] as const).map(([label, fn]) => (
                 <tr key={label}>
                   <td className="py-1.5 pr-4 font-sans text-muted-foreground">{label}</td>
@@ -242,9 +242,9 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
         </section>
       )}
 
-      {/* ---- Draw schedule ---- */}
+      {/* ---- Withdrawal schedule ---- */}
       <section className="ps-section mt-8">
-        <h2 className="font-display text-xl font-semibold">Draw schedule</h2>
+        <h2 className="font-display text-xl font-semibold">Withdrawal schedule</h2>
         <table className="ps-table mt-3 w-full text-base">
           <tbody>
             <Row
@@ -253,18 +253,18 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
             />
             <Row label="Yearly amount (years 1–10)" value={fmt(inp.spend)} />
             {(inp.laterSpend || 0) > 0 && <Row label="Yearly amount (year 11 on)" value={fmt(inp.laterSpend)} />}
-            <Row label="First planned draw (year 2, after a seasoning year)" value={fmt(draw2)} />
-            {!inp.flatDraw && <Row label={`Draw in year ${HORIZON} (after inflation growth)`} value={fmt(drawEnd)} />}
+            <Row label="First planned withdrawal (year 2, after the year-1 reserve period)" value={fmt(draw2)} />
+            {!inp.flatDraw && <Row label={`Withdrawal in year ${HORIZON} (after inflation growth)`} value={fmt(drawEnd)} />}
             {overrideYears > 0 && (
               <Row label="Custom overrides" value={`${overrideYears} year${overrideYears === 1 ? '' : 's'} set by hand`} />
             )}
             {Object.keys(inp.drawEvents ?? {}).length > 0 && (
-              <Row label="Named draw events" value={Object.entries(inp.drawEvents ?? {}).map(([year, label]) => `Y${year}: ${label}`).join(' · ')} />
+              <Row label="Named withdrawal events" value={Object.entries(inp.drawEvents ?? {}).map(([year, label]) => `Y${year}: ${label}`).join(' · ')} />
             )}
           </tbody>
         </table>
         <p className="mt-2 text-muted-foreground">
-          Year 1 is a quiet seasoning year: nothing is drawn, and bond interest is reinvested.
+          Year 1 is a reserve year: no withdrawals are taken from the investments, and bond interest is reinvested.
         </p>
       </section>
 
@@ -275,7 +275,7 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
           <tbody>
             <Row label="One-time legal and professional setup (year 1)" value={inp.setupCost > 0 ? fmt(inp.setupCost) : 'None typed'} />
             <Row
-              label="Annual administration (trustee, CPA, legal, and entities)"
+              label="Annual administration (trustee, certified public accountant (CPA), legal, and entities)"
               value={adminDisclosure}
             />
             <Row
@@ -285,7 +285,7 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
           </tbody>
         </table>
         <p className="mt-2 text-muted-foreground">
-          Fixed-dollar fees rise with the inflation assumption each year. Percentage-based insurance charges follow each year’s projected policy balance. All included fees come out of the engines and reduce what is left.
+          Fixed-dollar fees rise with the inflation assumption each year. Percentage-based insurance charges follow each year’s projected policy balance. All included fees are deducted from the investments and reduce what is left.
         </p>
       </section>
 
@@ -309,10 +309,10 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
       <section className="ps-section mt-8">
         <h2 className="font-display text-xl font-semibold">Assumptions used</h2>
         <ul className="mt-3 list-disc space-y-1.5 pl-5 text-muted-foreground">
-          <li>Municipal bond yield: {pct(asm.muniYield)} (tax-free interest)</li>
-          <li>Insurance growth: {pct(asm.ppliGrowth)} before charges; sustainable tax-free draw: {pct(asm.ppliDraw)}</li>
-          <li>Equity growth: {pct(asm.eqGrowth)}; tax-efficient draw: {pct(asm.eqDraw)}; dividend yield: {pct(asm.divYield)}</li>
-          <li>Long-term capital gains + NIIT rate: {pct(asm.ltcgRate)}</li>
+          <li>Municipal bond yield: {pct(asm.muniYield)} (generally federally tax-free interest)</li>
+          <li>Insurance growth: {pct(asm.ppliGrowth)} before charges; modeled policy yearly withdrawal: {pct(asm.ppliDraw)}</li>
+          <li>Equity growth: {pct(asm.eqGrowth)}; modeled stock yearly withdrawal: {pct(asm.eqDraw)}; dividend yield: {pct(asm.divYield)}</li>
+          <li>Long-term capital-gains rate plus net investment income tax (NIIT): {pct(asm.ltcgRate)}</li>
           <li>Inflation: {pct(asm.inflation)} (spending target and typed fees grow at this rate)</li>
           <li>Federal brackets and the standard deduction are 2026 figures; the {st.name} top rate is {pct(st.rate)}.</li>
           <li>Projections run {HORIZON} years. They are model outputs, not forecasts.</li>
@@ -323,7 +323,7 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
       <footer className="ps-section mt-8 border-t-2 border-foreground/70 pt-4 text-muted-foreground">
         <p>
           This summary is educational math, not legal, tax, or investment advice. It is a starting point for a
-          conversation with a licensed attorney and CPA who can review your actual facts. Figures are estimates on the
+          conversation with a licensed attorney and certified public accountant (CPA) who can review your actual facts. Figures are estimates on the
           assumptions above and will differ from real-world results.
         </p>
         <p className="mt-2">Prepared {today} with the Lottery Winners guide planner.</p>
