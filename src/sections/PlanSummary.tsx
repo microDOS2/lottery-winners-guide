@@ -88,7 +88,7 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
       ? `${fmt(inp.annualAdmin)} per year${inp.adminFeeMode === 'custom' ? ' (custom itemized estimate)' : inp.adminFeeMode && inp.adminFeeMode !== 'none' ? ` (${inp.adminFeeMode} planning scenario)` : ''}`
       : '$0 included deliberately — no annual administration costs modeled';
 
-  const cashReady = !r.missing.includes('investment mix') && !r.missing.includes('annual-cost scenario') && !r.missing.includes('insurance-charge scenario');
+  const cashReady = r.missing.length === 0;
 
   return (
     <div className="plan-summary mx-auto max-w-3xl px-4 py-8 text-foreground">

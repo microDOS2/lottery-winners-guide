@@ -557,7 +557,7 @@ export function TaxBreakdown({ inp, r }: { inp: Inputs; r: StackResult }) {
 
 function OutcomeStrip({ inp, r }: { inp: Inputs; r: StackResult }) {
   const taxReady = inp.basis && inp.filing && inp.state;
-  const cashReady = !r.missing.includes('investment mix') && !r.missing.includes('annual-cost scenario') && !r.missing.includes('insurance-charge scenario');
+  const cashReady = r.missing.length === 0;
   const items: Array<[string, string]> = [
     ['After tax', taxReady ? fmtCompact(r.net) : 'Not estimated'],
     ['Invested now', taxReady ? fmtCompact(r.core) : 'Not estimated'],

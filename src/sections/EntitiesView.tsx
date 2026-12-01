@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { ENTITY_CLASS_META, ENTITY_NOTES, JURISDICTIONS, PASSPORTS, PASSPORT_HONEST_NOTE, PPLI_WRAP_NOTE, entityClass, type EntityClass, type EntityItem } from '../lib/entities';
 import { SectionTitle, Chips } from '../components/widgets';
+import MissingChoices from '../components/MissingChoices';
 import { fmtCompact, HORIZON, type Inputs, type StackResult } from '../lib/calc';
 import { Plus, Trash2, Ship, Globe2, Landmark, Network } from 'lucide-react';
 import RealEstatePanel from './RealEstatePanel';
@@ -162,6 +163,7 @@ export default function EntitiesView({ entities, setEntities, inputs, result, se
         blurb="Create a holding company, then add separate LLCs for businesses, property, vehicles, and investments. Show who owns what, in plain English, without pretending the structure creates tax-free income."
       />
 
+      <MissingChoices result={result} />
       <div className="rounded-md bg-secondary p-4 text-sm leading-relaxed text-muted-foreground">
         <div className="flex items-start gap-3"><Network className="mt-0.5 h-5 w-5 shrink-0 text-primary" /><div><strong className="text-foreground">Recommended pattern:</strong> use a holding company for ownership and separate subsidiaries for different risks.<pre className="mt-2 whitespace-pre-wrap font-mono text-[12.5px] text-foreground/80">{`Holding LLC\n├── Operating Business LLC\n├── Rental Property LLC\n└── Boat or Vehicle LLC`}</pre></div></div>
       </div>

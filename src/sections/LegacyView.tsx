@@ -11,6 +11,7 @@ import {
   type GiftAssetType,
 } from '../lib/legacy';
 import { Chips, Explainer, Field, GuidedNumber, Limit, SectionTitle, Stat } from '../components/widgets';
+import MissingChoices from '../components/MissingChoices';
 
 interface Props {
   inputs: Inputs;
@@ -53,6 +54,7 @@ export default function LegacyView({ inputs, asm }: Props) {
         blurb="What happens to the money when you are gone, and three plain-English tools to keep more of it with the people and causes you choose. Federal math only — education, not legal or tax advice."
       />
 
+      <MissingChoices result={result} />
       {/* ---------- 1. Death-year estate tax readout ---------- */}
       <div className="hairline-card p-5">
         <div className="flex items-center gap-1.5">
