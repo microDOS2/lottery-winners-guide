@@ -21,6 +21,7 @@ export default function PRPanel({ inputs, setInputs, result: r }: Props) {
         <h3 className="font-display text-lg font-semibold">Puerto Rico · Act 60 investor decree</h3>
       </div>
 
+      {!inputs.prFiling && <p className="mt-3 rounded-md bg-accent px-3 py-2 text-sm text-accent-foreground">Choose when you would file. No filing year or decree rate is assumed for you.</p>}
       <div className="mt-3 rounded-md bg-accent px-3 py-2.5 text-[14px] leading-snug text-accent-foreground">
         <strong>Deadline math (Act 38-2026):</strong> file your decree application by <strong>Dec 31, 2026</strong>
         {daysLeft > 0 ? <> — <span className="font-num font-semibold">{daysLeft} days left</span></> : null}
@@ -37,6 +38,7 @@ export default function PRPanel({ inputs, setInputs, result: r }: Props) {
             value={inputs.prFiling}
             onChange={(e) => set('prFiling', e.target.value as Inputs['prFiling'])}
           >
+            <option value="">Not selected</option>
             <option value="pre2027">By Dec 31, 2026 → 0% rate</option>
             <option value="post2026">2027 or later → 4% flat</option>
           </select>
@@ -55,11 +57,13 @@ export default function PRPanel({ inputs, setInputs, result: r }: Props) {
               value={inputs.preMoveWindow}
               onChange={(e) => set('preMoveWindow', e.target.value as Inputs['preMoveWindow'])}
             >
+              <option value="">Not selected</option>
               <option value="within10">Sell &lt;10 yrs</option>
               <option value="after10">Sell 10+ yrs</option>
             </select>
           </div>
-          {inputs.preMoveGains > 0 && (
+          {inputs.preMoveGains > 0 && !inputs.preMoveWindow && <p className="mt-1.5 rounded-md bg-accent px-3 py-2 text-[13px] text-accent-foreground">Choose when you expect to sell. No realization window is assumed for you.</p>}
+          {inputs.preMoveGains > 0 && inputs.preMoveWindow && (
             <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground">
               Pre-move appreciation stays taxable: federal {fmt(inputs.preMoveGains * 0.238)} if sold within 10 years of the move,
               or PR's 5% ({fmt(inputs.preMoveGains * 0.05)}) if you wait. Your model: <strong className="text-foreground">{fmt(r.preMoveGainsTax)}</strong>.

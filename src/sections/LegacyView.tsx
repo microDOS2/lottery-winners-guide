@@ -21,16 +21,16 @@ export default function LegacyView({ inputs, asm }: Props) {
   const result = useMemo(() => computeStack(inputs, asm), [inputs, asm]);
 
   // ---- Tool 1: death-year estate tax readout ----
-  const [deathYear, setDeathYear] = useState(20);
-  const estateAtDeath = result.projection[deathYear - 1]?.end ?? result.stackEnd;
+  const [deathYear, setDeathYear] = useState<number | null>(null);
+  const estateAtDeath = deathYear === null ? 0 : result.projection[deathYear - 1]?.end ?? result.stackEnd;
   const estate = useMemo(() => estateTaxReadout(estateAtDeath, inputs.filing), [estateAtDeath, inputs.filing]);
 
   // ---- Tool 2: annual-exclusion gifting scheduler ----
-  const [recipients, setRecipients] = useState(4);
+  const [recipients, setRecipients] = useState<number | null>(null);
   const gifts = useMemo(
     () =>
       giftingPlan({
-        recipients,
+        recipients: recipients ?? 0,
         estate: result.projection[24]?.end ?? result.stackEnd,
         exclusion: FEDERAL_ESTATE_EXCLUSION[inputs.filing],
       }),
@@ -38,10 +38,10 @@ export default function LegacyView({ inputs, asm }: Props) {
   );
 
   // ---- Tool 3: charitable bunching calculator ----
-  const [giftAmount, setGiftAmount] = useState<number | undefined>(1_000_000);
-  const [assetType, setAssetType] = useState<GiftAssetType>('cash');
+  const [giftAmount, setGiftAmount] = useState<number | undefined>(undefined);
+  const [assetType, setAssetType] = useState<GiftAssetType | null>(null);
   const bunch = useMemo(
-    () => charitableBunching({ gift: giftAmount ?? 0, agi: result.gross, assetType }),
+    () => charitableBunching({ gift: giftAmount ?? 0, agi: result.gross, assetType: assetType ?? 'cash' }),
     [giftAmount, result.gross, assetType],
   );
 
@@ -66,31 +66,36 @@ export default function LegacyView({ inputs, asm }: Props) {
                 type="range"
                 min={1}
                 max={30}
-                value={deathYear}
+                value={deathYear ?? 1}
                 onChange={(e) => setDeathYear(+e.target.value)}
                 className="w-full accent-primary"
               />
-              <span className="font-num w-20 shrink-0 text-right text-sm font-semibold">Year {deathYear}</span>
+              <span className="font-num w-20 shrink-0 text-right text-sm font-semibold">{deathYear === null ? 'Not selected' : `Year ${deathYear}`}</span>
             </div>
           </Field>
         </div>
 
-        <p className="mt-4 rounded-md border border-input bg-card px-3 py-2.5 text-[15px] font-medium leading-snug">
-          {estate.covered
-            ? `If you died in year ${deathYear}, the federal estate tax would be about $0 — the projected ${fmtCompact(estate.estate)} estate fits under the ${fmtCompact(estate.exclusion)} exclusion.`
-            : `If you died in year ${deathYear}, the federal estate tax would be about ${fmt(Math.round(estate.tax))}.`}
-        </p>
-
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <Stat label="Projected estate" value={fmtCompact(estate.estate)} sub={`Plan value at the end of year ${deathYear}`} />
-          <Stat label="Federal exclusion" value={fmtCompact(estate.exclusion)} sub={inputs.filing === 'mfj' ? 'Married filing jointly, 2026' : 'Single, 2026'} />
-          <Stat
-            label="Federal estate tax"
-            value={estate.covered ? '$0' : fmtCompact(estate.tax)}
-            tone={estate.covered ? 'good' : 'warm'}
-            sub={estate.covered ? 'Nothing above the exclusion' : `${pct(ESTATE_TAX_RATE, 0)} on ${fmtCompact(estate.excess)} above the line`}
-          />
-        </div>
+        {deathYear === null || !inputs.filing ? (
+          <p className="mt-4 rounded-md bg-accent px-3 py-2 text-sm text-accent-foreground">Select a death year and filing status. No year, estate exclusion, or estate-tax result is assumed for you.</p>
+        ) : (
+          <>
+            <p className="mt-4 rounded-md border border-input bg-card px-3 py-2.5 text-[15px] font-medium leading-snug">
+              {estate.covered
+                ? `If you died in year ${deathYear}, the federal estate tax would be about $0 — the projected ${fmtCompact(estate.estate)} estate fits under the ${fmtCompact(estate.exclusion)} exclusion.`
+                : `If you died in year ${deathYear}, the federal estate tax would be about ${fmt(Math.round(estate.tax))}.`}
+            </p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              <Stat label="Projected estate" value={fmtCompact(estate.estate)} sub={`Plan value at the end of year ${deathYear}`} />
+              <Stat label="Federal exclusion" value={fmtCompact(estate.exclusion)} sub={inputs.filing === 'mfj' ? 'Married filing jointly, 2026' : 'Single, 2026'} />
+              <Stat
+                label="Federal estate tax"
+                value={estate.covered ? '$0' : fmtCompact(estate.tax)}
+                tone={estate.covered ? 'good' : 'warm'}
+                sub={estate.covered ? 'Nothing above the exclusion' : `${pct(ESTATE_TAX_RATE, 0)} on ${fmtCompact(estate.excess)} above the line`}
+              />
+            </div>
+          </>
+        )}
 
         <Limit>
           This is federal-only math. Some states levy their own estate or inheritance tax with far lower exemptions —
@@ -116,26 +121,30 @@ export default function LegacyView({ inputs, asm }: Props) {
                 { label: '6 people', value: 6 },
                 { label: '10 people', value: 10 },
               ]}
-              value={recipients}
+              value={recipients ?? undefined}
               onChange={setRecipients}
             />
           </Field>
         </div>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <Stat label="Total gifted over 25 years" value={fmtCompact(gifts.totalGifted)} sub={`${fmtCompact(gifts.annualGift)} a year to ${gifts.recipients} people`} />
-          <Stat label="Growth inside the trust" value={fmtCompact(gifts.growth)} sub={`At 7% a year, the gifts grow to ${fmtCompact(gifts.futureValue)}`} />
-          <Stat
-            label="Estate tax avoided"
-            value={gifts.estateTaxAvoided > 0 ? fmtCompact(gifts.estateTaxAvoided) : '$0'}
-            tone={gifts.estateTaxAvoided > 0 ? 'good' : 'default'}
-            sub={
-              gifts.estateTaxAvoided > 0
-                ? `${pct(ESTATE_TAX_RATE, 0)} of ${fmtCompact(gifts.futureValue)} that would have been over the exclusion`
-                : 'Projected estate at year 25 is already under the exclusion'
-            }
-          />
-        </div>
+        {recipients === null || !inputs.filing ? (
+          <p className="mt-4 rounded-md bg-accent px-3 py-2 text-sm text-accent-foreground">Select the number of gift recipients and a filing status. No recipient count, exclusion, or gifting result is assumed for you.</p>
+        ) : (
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            <Stat label="Total gifted over 25 years" value={fmtCompact(gifts.totalGifted)} sub={`${fmtCompact(gifts.annualGift)} a year to ${gifts.recipients} people`} />
+            <Stat label="Growth inside the trust" value={fmtCompact(gifts.growth)} sub={`At 7% a year, the gifts grow to ${fmtCompact(gifts.futureValue)}`} />
+            <Stat
+              label="Estate tax avoided"
+              value={gifts.estateTaxAvoided > 0 ? fmtCompact(gifts.estateTaxAvoided) : '$0'}
+              tone={gifts.estateTaxAvoided > 0 ? 'good' : 'default'}
+              sub={
+                gifts.estateTaxAvoided > 0
+                  ? `${pct(ESTATE_TAX_RATE, 0)} of ${fmtCompact(gifts.futureValue)} that would have been over the exclusion`
+                  : 'Projected estate at year 25 is already under the exclusion'
+              }
+            />
+          </div>
+        )}
 
         <p className="mt-4 rounded-md border border-input bg-card px-3 py-2.5 text-[15px] font-medium leading-snug">
           Gifting early beats gifting late because the growth matters most: a gift made in year 1 spends 25 years
@@ -182,27 +191,32 @@ export default function LegacyView({ inputs, asm }: Props) {
           </Field>
         </div>
 
-        <p className="mt-4 rounded-md border border-input bg-card px-3 py-2.5 text-[15px] font-medium leading-snug">
-          Give {fmtCompact(bunch.gift)} this year → save {fmt(Math.round(bunch.savedNow))} in federal tax
-          {bunch.carriedForward > 0
-            ? `, with ${fmtCompact(bunch.carriedForward)} carried forward to deduct over the next ${bunch.carryYears} years`
-            : ', with nothing carried forward — the whole gift fits under the limit'}.
-        </p>
-
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <Stat
-            label="Deductible this year"
-            value={fmtCompact(bunch.deductibleNow)}
-            sub={`${pct(bunch.limitPct, 0)} of adjusted gross income ({fmtCompact(bunch.agi)}) = ${fmtCompact(bunch.limit)} limit`}
-          />
-          <Stat label="Federal tax saved" value={fmtCompact(bunch.savedNow)} tone="good" sub={`At the ${pct(TOP_MARGINAL_RATE, 0)} top bracket`} />
-          <Stat
-            label="Carried forward"
-            value={fmtCompact(bunch.carriedForward)}
-            tone={bunch.carriedForward > 0 ? 'warm' : 'default'}
-            sub={bunch.carriedForward > 0 ? `Usable over the next ${bunch.carryYears} years` : 'Nothing left over'}
-          />
-        </div>
+        {giftAmount === undefined || assetType === null ? (
+          <p className="mt-4 rounded-md bg-accent px-3 py-2 text-sm text-accent-foreground">Enter a gift amount and select its type. No gift or deduction result is assumed for you.</p>
+        ) : (
+          <>
+            <p className="mt-4 rounded-md border border-input bg-card px-3 py-2.5 text-[15px] font-medium leading-snug">
+              Give {fmtCompact(bunch.gift)} this year → save {fmt(Math.round(bunch.savedNow))} in federal tax
+              {bunch.carriedForward > 0
+                ? `, with ${fmtCompact(bunch.carriedForward)} carried forward to deduct over the next ${bunch.carryYears} years`
+                : ', with nothing carried forward — the whole gift fits under the limit'}.
+            </p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              <Stat
+                label="Deductible this year"
+                value={fmtCompact(bunch.deductibleNow)}
+                sub={`${pct(bunch.limitPct, 0)} of adjusted gross income ({fmtCompact(bunch.agi)}) = ${fmtCompact(bunch.limit)} limit`}
+              />
+              <Stat label="Federal tax saved" value={fmtCompact(bunch.savedNow)} tone="good" sub={`At the ${pct(TOP_MARGINAL_RATE, 0)} top bracket`} />
+              <Stat
+                label="Carried forward"
+                value={fmtCompact(bunch.carriedForward)}
+                tone={bunch.carriedForward > 0 ? 'warm' : 'default'}
+                sub={bunch.carriedForward > 0 ? `Usable over the next ${bunch.carryYears} years` : 'Nothing left over'}
+              />
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

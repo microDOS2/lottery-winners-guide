@@ -229,7 +229,7 @@ export default function Home() {
       localStorage.setItem('lotteryStack.age', '55');
       localStorage.setItem('lotteryStack.startChoices', JSON.stringify({ risk: 'balanced', legacy: 'unsure', ppli: 'not_now', purchase: 'later' }));
     } catch { /* ignore */ }
-    setInputsRaw((p) => ({ ...p, amount, basis: 'gross', state: 'CO', target: 'WY', spend: p.spend > 0 ? p.spend : 500_000, ppliEnabled: false, ppliFeeMode: 'none', ppliFee: 0 }));
+    setInputsRaw((p) => ({ ...p, amount, basis: 'gross', filing: 'single', state: 'CO', target: 'WY', spend: p.spend > 0 ? p.spend : 500_000, mode: 'balanced', dial: 50, adminFeeMode: 'basic', ppliEnabled: false, ppliFeeMode: 'none', ppliFee: 0, prFiling: 'pre2027', preMoveWindow: 'within10' }));
     dismissWelcome();
     setView('goals');
     setResetKey((k) => k + 1);
@@ -287,8 +287,9 @@ export default function Home() {
     setNotice(null);
     setWelcomed(false);
     setView('goals');
+    setEntitiesRaw([]);
     try {
-      ['lotteryStack.inputs', 'lotteryStack.assumptions', 'lotteryStack.scenarios', 'lotteryStack.quizAnswers', 'lotteryStack.layout', 'lotteryStack.welcomed', 'lotteryStack.age', 'lotteryStack.startChoices'].forEach((k) => localStorage.removeItem(k));
+      ['lotteryStack.inputs', 'lotteryStack.assumptions', 'lotteryStack.scenarios', 'lotteryStack.quizAnswers', 'lotteryStack.layout', 'lotteryStack.layoutMode', 'lotteryStack.controlMode', 'lotteryStack.entities', 'lotteryStack.drawPatterns', 'lotteryStack.scenarioNames', 'lotteryStack.welcomed', 'lotteryStack.age', 'lotteryStack.startChoices'].forEach((k) => localStorage.removeItem(k));
     } catch { /* ignore */ }
     setResetKey((k) => k + 1);
   };

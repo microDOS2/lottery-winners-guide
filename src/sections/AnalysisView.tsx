@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ReferenceLine } from 'recharts';
-import { fmt, fmtCompact, pct, HORIZON, type Assumptions, type Inputs } from '../lib/calc';
+import { computeStack, fmt, fmtCompact, pct, HORIZON, type Assumptions, type Inputs } from '../lib/calc';
 import { runMonteCarlo, runSensitivity, MC_TRIALS, TORNADO_DELTA } from '../lib/analysis';
 import { Explainer, Limit, SectionTitle } from '../components/widgets';
+import MissingChoices from '../components/MissingChoices';
 
 interface Props {
   inputs: Inputs;
@@ -20,6 +21,7 @@ export default function AnalysisView({ inputs, asm }: Props) {
     { id: 'inflation', label: '1970s inflation', note: 'Inflation at 6%. Your spending target grows much faster.', apply: () => asmFor('inflation', 0.06) },
   ];
   const hasPrize = inputs.amount > 0;
+  const current = useMemo(() => computeStack(inputs, asm), [inputs, asm]);
   const scenarioAsm = preset ? PRESETS.find((p) => p.id === preset)!.apply() : asm;
   const sens = useMemo(() => (hasPrize ? runSensitivity(inputs, scenarioAsm) : null), [hasPrize, inputs, scenarioAsm]);
   const mc = useMemo(() => (hasPrize ? runMonteCarlo(inputs, scenarioAsm, MC_TRIALS) : null), [hasPrize, inputs, scenarioAsm]);
@@ -50,6 +52,7 @@ export default function AnalysisView({ inputs, asm }: Props) {
         blurb="Every plan on this site is built on educated guesses about the future — how fast stocks grow, what bonds pay, what inflation does. This page stress-tests those guesses two ways, so you can see how much of the plan is solid and how much rests on any single number being right."
       />
 
+      <MissingChoices result={current} />
       <div className="hairline-card p-6 md:p-8">
         <h3 className="text-lg font-semibold flex items-center gap-2">
           What these two tools tell you

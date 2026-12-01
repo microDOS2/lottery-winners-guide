@@ -20,6 +20,7 @@ interface Props {
 const FILING_LABEL: Record<Inputs['filing'], string> = {
   single: 'Single',
   mfj: 'Married filing jointly',
+  '': 'Filing status not selected',
 };
 
 function residencyLabel(inp: Inputs): string {
@@ -70,18 +71,24 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
   const draw2 = drawForYear(inp, asm, 2);
   const drawEnd = drawForYear(inp, asm, HORIZON);
   const overrideYears = Object.keys(inp.drawOverrides).length;
-  const insuranceMode = inp.ppliFeeMode ?? (inp.ppliFee > 0 ? 'fixed' : 'none');
+  const insuranceMode = inp.ppliFeeMode ?? (inp.ppliFee > 0 ? 'fixed' : 'unset');
   const insuranceRate = inp.ppliFeeRate ?? 0;
   const insuranceDisclosure = r.ppli <= 0
     ? 'None (no insurance in the mix)'
-    : insuranceMode === 'rate'
-      ? `${pct(insuranceRate, 2)} of each year’s policy balance (about ${fmt(r.ppli * insuranceRate)} in year 1)`
-      : insuranceMode === 'fixed'
-        ? `${fmt(inp.ppliFee)} per year, adjusted for inflation`
-        : 'Charge scenario not selected — $0 temporarily modeled (an active policy is not free)';
-  const adminDisclosure = inp.annualAdmin > 0
-    ? `${fmt(inp.annualAdmin)} per year${inp.adminFeeMode === 'custom' ? ' (custom itemized estimate)' : inp.adminFeeMode && inp.adminFeeMode !== 'none' ? ` (${inp.adminFeeMode} planning scenario)` : ''}`
-    : '$0 included — no annual administration costs modeled';
+    : insuranceMode === 'unset'
+      ? 'Not selected — no insurance-charge scenario has been chosen'
+      : insuranceMode === 'rate'
+        ? `${pct(insuranceRate, 2)} of each year’s policy balance (about ${fmt(r.ppli * insuranceRate)} in year 1)`
+        : insuranceMode === 'fixed'
+          ? `${fmt(inp.ppliFee)} per year, adjusted for inflation`
+          : 'Deliberately modeled at $0 (an active policy is not free)';
+  const adminDisclosure = inp.adminFeeMode === 'unset'
+    ? 'Not selected — no annual-cost scenario has been chosen'
+    : inp.annualAdmin > 0
+      ? `${fmt(inp.annualAdmin)} per year${inp.adminFeeMode === 'custom' ? ' (custom itemized estimate)' : inp.adminFeeMode && inp.adminFeeMode !== 'none' ? ` (${inp.adminFeeMode} planning scenario)` : ''}`
+      : '$0 included deliberately — no annual administration costs modeled';
+
+  const cashReady = !r.missing.includes('investment mix') && !r.missing.includes('annual-cost scenario') && !r.missing.includes('insurance-charge scenario');
 
   return (
     <div className="plan-summary mx-auto max-w-3xl px-4 py-8 text-foreground">
@@ -94,6 +101,7 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
         <p className="mt-1 text-muted-foreground">
           A printable summary of the plan you built, to hand to your attorney or certified public accountant (CPA).
         </p>
+        {r.missing.length > 0 && <p className="mt-3 rounded-md bg-accent px-3 py-2 text-sm text-accent-foreground"><strong>Incomplete choices:</strong> {r.missing.join(', ')}. These items are not selected for you, so this is not a finished plan.</p>}
         <button
           type="button"
           onClick={() => window.print()}
@@ -163,7 +171,7 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
           </tbody>
         </table>
         <p className="mt-3">
-          Estimated yearly cash: <span className="font-num font-semibold">{fmt(r.capacity)} per year</span> — the estimated amount
+          Estimated yearly cash: <span className="font-num font-semibold">{cashReady ? `${fmt(r.capacity)} per year` : 'Not complete'}</span> — the estimated amount
           you can take out each year while keeping your original investment intact, under the current assumptions. It is not a required withdrawal or a guarantee.
         </p>
         {r.ppli > 0 && !r.qpOk && (

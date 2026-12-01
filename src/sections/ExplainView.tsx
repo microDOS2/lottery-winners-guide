@@ -1,4 +1,5 @@
 import { SectionTitle } from '../components/widgets';
+import MissingChoices from '../components/MissingChoices';
 import { computeStack, fmt, pct, PPLI_QP_MIN, type Assumptions, type Inputs } from '../lib/calc';
 import { stateByCode } from '../lib/taxdata';
 
@@ -54,6 +55,7 @@ export default function ExplainView({ inputs, asm }: { inputs: Inputs; asm: Assu
         blurb="Every dollar on this page comes from what you typed. The plan sections explain what is tax-free, what is not, and when Puerto Rico matters."
       />
 
+      <MissingChoices result={yours} />
       <StackFacts />
       <Protection />
 

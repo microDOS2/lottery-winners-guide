@@ -75,8 +75,12 @@ export default function GoalsView({ inputs, setInputs, asm, saveScenario, onAppl
 
   const missing = [
     inputs.amount <= 0 ? 'your winning amount' : null,
+    !inputs.basis ? 'your before-or-after-tax choice' : null,
+    !inputs.filing ? 'your tax filing status' : null,
+    !inputs.state ? 'your current state' : null,
     !spendTouched ? 'your yearly spending choice' : null,
     !choices.risk ? 'your market-comfort choice' : null,
+    inputs.mode === 'manual' && inputs.manual.a + inputs.manual.b + inputs.manual.c <= 0 ? 'your investment mix' : null,
     !choices.purchase ? 'your purchase-timing choice' : null,
     choices.purchase === 'now' && inputs.entity4 <= 0 ? 'the year-1 purchase amount' : null,
     !choices.legacy ? 'your answer about money after death' : null,
@@ -124,7 +128,7 @@ export default function GoalsView({ inputs, setInputs, asm, saveScenario, onAppl
             <select value={inputs.state} onChange={(e) => setInputs((p) => ({ ...p, state: e.target.value }))} className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-normal">{STATES.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}</select>
           </label>
           <label className="block text-sm font-medium">Tax filing status
-            <select value={inputs.filing} onChange={(e) => setInputs((p) => ({ ...p, filing: e.target.value as Inputs['filing'] }))} className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-normal"><option value="single">Single</option><option value="mfj">Married filing jointly</option></select>
+            <select value={inputs.filing} onChange={(e) => setInputs((p) => ({ ...p, filing: e.target.value as Inputs['filing'] }))} className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-normal"><option value="">Not selected</option><option value="single">Single</option><option value="mfj">Married filing jointly</option></select>
           </label>
         </div>
         <TaxBreakdown inp={inputs} r={taxResult} />

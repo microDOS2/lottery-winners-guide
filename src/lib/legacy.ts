@@ -8,6 +8,7 @@ import type { Filing } from './taxdata';
 export const FEDERAL_ESTATE_EXCLUSION: Record<Filing, number> = {
   single: 15_000_000,
   mfj: 30_000_000,
+  '': 0,
 };
 
 /** Flat federal estate tax rate on the amount above the exclusion. */

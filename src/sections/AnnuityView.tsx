@@ -12,19 +12,28 @@ export default function AnnuityView({ defaultState, filing, onNext, onUseCash }:
   const [a, setA] = useState({
     advertised: 0,
     cash: 0,
-    cashRatio: 0.47,
-    years: 30,
-    escalator: 0.05,
+    cashRatio: 0,
+    years: 0,
+    escalator: 0,
     state: defaultState,
     filing,
-    investReturn: 0.07,
+    investReturn: 0,
   });
   const r = useMemo(() => computeAnnuity(a), [a]);
   const lumpWins = r.winner === 'lump';
   const [view3D, setView3D] = useState(true);
   const hasCash = a.cash > 0;
   const hasAnnuity = a.advertised > 0;
-  const canCompare = hasCash && hasAnnuity;
+  const cashModelComplete = Boolean(a.filing && a.state && a.investReturn > 0);
+  const annuityModelComplete = cashModelComplete && a.years > 0;
+  const canCompare = hasCash && hasAnnuity && annuityModelComplete && (a.cash > 0 || a.cashRatio > 0);
+  const missingModel = [
+    !a.state ? 'claim state' : null,
+    !a.filing ? 'filing status' : null,
+    a.investReturn <= 0 ? 'annual earnings rate' : null,
+    hasAnnuity && a.years <= 0 ? 'number of payments' : null,
+    hasAnnuity && a.cash <= 0 && a.cashRatio <= 0 ? 'cash-option percentage or direct cash amount' : null,
+  ].filter(Boolean) as string[];
 
   return (
     <div className="mx-auto max-w-5xl space-y-8">
@@ -64,8 +73,18 @@ export default function AnnuityView({ defaultState, filing, onNext, onUseCash }:
               </div>
               <div>
                 <label className="mb-1 block text-[14px] font-medium">What the money earns, percent a year</label>
-                <input type="number" min={0} step={0.25} value={+(a.investReturn * 100).toFixed(2)} onChange={(e) => setA({ ...a, investReturn: Math.max(0, +e.target.value || 0) / 100 })} className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-num" />
-                <p className="mt-1 text-[15px] text-muted-foreground">No legal stop. 7 is a middle guess, not a promise.</p>
+                <input type="number" min={0} step={0.25} value={+(a.investReturn * 100).toFixed(2) || ''} onChange={(e) => setA({ ...a, investReturn: Math.max(0, +e.target.value || 0) / 100 })} className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-num" />
+                <p className="mt-1 text-[15px] text-muted-foreground">Enter your own modeling assumption. No return is selected for you.</p>
+              </div>
+              <div>
+                <label className="mb-1 block text-[14px] font-medium">Number of annuity payments</label>
+                <input type="number" min={0} step={1} value={a.years || ''} onChange={(e) => setA({ ...a, years: Math.max(0, Math.round(+e.target.value || 0)) })} className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-num" />
+                <p className="mt-1 text-[15px] text-muted-foreground">For example, 30 payments. Leave blank until you choose the term.</p>
+              </div>
+              <div>
+                <label className="mb-1 block text-[14px] font-medium">Annual payment increase, percent</label>
+                <input type="number" min={0} step={0.25} value={+(a.escalator * 100).toFixed(2) || ''} onChange={(e) => setA({ ...a, escalator: Math.max(0, +e.target.value || 0) / 100 })} className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-num" />
+                <p className="mt-1 text-[15px] text-muted-foreground">Use 0 for level payments. Enter the contract’s actual increase if you have it.</p>
               </div>
             </>
           )}
@@ -76,10 +95,12 @@ export default function AnnuityView({ defaultState, filing, onNext, onUseCash }:
             <div className="font-mono text-[12.5px] uppercase tracking-wider text-muted-foreground">{canCompare ? "The model's verdict" : hasCash ? 'Cash only' : 'Start here'}</div>
             <div className="font-display mt-1 text-2xl font-semibold">
               {!hasCash && 'Type the cash amount.'}
-              {hasCash && !hasAnnuity && <>You keep <span className="sig-italic">{fmtCompact(r.lumpNet)}</span> after tax.</>}
+              {hasCash && !hasAnnuity && (cashModelComplete ? <>You keep <span className="sig-italic">{fmtCompact(r.lumpNet)}</span> after tax.</> : 'Tax not estimated')}
               {canCompare && (lumpWins ? 'Lump sum, by the math' : 'Annuity, by the math')}
               {canCompare && <> — <span className="sig-italic">{fmtCompact(r.diff)}</span> apart</>}
+              {hasAnnuity && !canCompare && 'Comparison not complete'}
             </div>
+            {missingModel.length > 0 && <p className="mt-2 rounded-md bg-accent px-3 py-2 text-[13px] text-accent-foreground">Select or enter: {missingModel.join(', ')}. No tax or investment assumption is made for you.</p>}
             <p className="mt-2 max-w-[70ch] text-[14px] leading-relaxed text-muted-foreground">
               {!hasCash && 'This is the cash option, before tax. It is not the advertised jackpot.'}
               {hasCash && !hasAnnuity && 'Add the annuity total if you want this compared with 30 years of checks. You do not need a percentage.'}
@@ -89,17 +110,16 @@ export default function AnnuityView({ defaultState, filing, onNext, onUseCash }:
           </div>
 
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Stat label="Lump: cash option" tip="The check you could take now, before tax. Not the advertised jackpot." more="trade" value={fmtCompact(r.lumpGross)} sub={`${fmtCompact(r.lumpTaxes)} total tax`} />
-            <Stat label="Lump: net invested" tip="What is left after tax if you take the cash. This is what would go into the plan." more="trade" value={fmtCompact(r.lumpNet)} sub="day one, into the plan" tone="good" />
-            <Stat label="Annuity: first check" tip="The first of the 30 annual checks. Each one is larger than the last." more="trade" value={fmtCompact(r.firstPayment)} sub={`rising ${pct(a.escalator, 0)}/yr for ${a.years} yrs`} />
-            <Stat label="Annuity: total tax" tip="Tax on every annuity check added up, in today’s brackets. Later checks can be taxed more." more="assumptions" value={fmtCompact(r.annuityTaxes)} sub={`on ${fmtCompact(r.totalPayments)} paid · 2026 brackets`} />
+            <Stat label="Lump: cash option" tip="The check you could take now, before tax. Not the advertised jackpot." more="trade" value={cashModelComplete ? fmtCompact(r.lumpGross) : 'Not estimated'} sub={cashModelComplete ? `${fmtCompact(r.lumpTaxes)} total tax` : 'select claim state and filing status'} />
+            <Stat label="Lump: net invested" tip="What is left after tax if you take the cash. This is what would go into the plan." more="trade" value={cashModelComplete ? fmtCompact(r.lumpNet) : 'Not estimated'} sub={cashModelComplete ? 'day one, into the plan' : 'required choices are missing'} tone="good" />
+            <Stat label="Annuity: first check" tip="The first of the 30 annual checks. Each one is larger than the last." more="trade" value={hasAnnuity && annuityModelComplete ? fmtCompact(r.firstPayment) : 'Not estimated'} sub={hasAnnuity && annuityModelComplete ? `rising ${pct(a.escalator, 0)}/yr for ${a.years} yrs` : 'enter payments and earnings rate'} />
+            <Stat label="Annuity: total tax" tip="Tax on every annuity check added up, in today’s brackets. Later checks can be taxed more." more="assumptions" value={hasAnnuity && annuityModelComplete ? fmtCompact(r.annuityTaxes) : 'Not estimated'} sub={hasAnnuity && annuityModelComplete ? `on ${fmtCompact(r.totalPayments)} paid · 2026 brackets` : 'required choices are missing'} />
           </div>
 
           <div className="hairline-card p-5">
             <h3 className="font-display text-lg font-semibold">Value if you invest it all, year by year</h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              Both paths reinvest everything at {pct(a.investReturn)}. Final: lump {fmtCompact(r.lumpEnd)} vs annuity {fmtCompact(r.annuityEnd)}.
-              Each annuity check uses 2026 federal brackets. State tax is the top marginal rate on the payment above the federal standard deduction. In a graduated-bracket state that overstates tax on smaller checks.
+              {canCompare ? <>Both paths reinvest everything at {pct(a.investReturn)}. Final: lump {fmtCompact(r.lumpEnd)} vs annuity {fmtCompact(r.annuityEnd)}. Each annuity check uses 2026 federal brackets. State tax is the top marginal rate on the payment above the federal standard deduction. In a graduated-bracket state that overstates tax on smaller checks.</> : 'Complete the required choices to see the year-by-year comparison.'}
             </p>
             <div className="mb-2 flex justify-end">
               <button onClick={() => setView3D(!view3D)} className="rounded-full bg-secondary px-3 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground cursor-pointer">

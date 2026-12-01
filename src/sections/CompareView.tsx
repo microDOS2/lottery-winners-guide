@@ -7,6 +7,7 @@ import { useScenarioResults } from '../hooks/useScenarioResults';
 import type { ScenarioWithResult } from '../lib/scenarioTypes';
 import { Crown, ArrowUpRight, Trash2 } from 'lucide-react';
 import type { ScenarioSlot } from './CalculatorView';
+import MissingChoices from '../components/MissingChoices';
 
 interface Props {
   scenarios: (ScenarioSlot | null)[];
@@ -173,6 +174,7 @@ export default function CompareView({ scenarios, asm, onUse, onDelete }: Props) 
             </div>
           </div>
 
+          {leftScenario && <MissingChoices result={leftScenario.result} />}
           <div className="overflow-x-auto hairline-card p-5" data-testid="scenario-decision-table">
             <table className="w-full min-w-[880px] text-sm">
               <thead>

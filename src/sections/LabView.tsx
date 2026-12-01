@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { computeStack, fmt, fmtCompact, type Inputs, type Assumptions } from '../lib/calc';
 import { SectionTitle, Explainer } from '../components/widgets';
+import MissingChoices from '../components/MissingChoices';
 import { Slider } from '@/components/ui/slider';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine } from 'recharts';
 import { HandCoins, Sprout } from 'lucide-react';
@@ -44,6 +45,7 @@ export default function LabView({ inputs, setInputs, asm }: Props) {
         blurb="Every tax-free dollar you take out is a dollar that stops growing. There is no right answer — only the answer that fits your life. Slide and watch the trade."
       />
 
+      <MissingChoices result={current} />
       {/* ---------- The slider + balance scale ---------- */}
       <div className="hairline-card p-6 md:p-8">
         <div className="grid items-center gap-6 md:grid-cols-[1fr_280px]">
