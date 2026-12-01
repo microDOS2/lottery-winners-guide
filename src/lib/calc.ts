@@ -584,7 +584,7 @@ export function computeAnnuity(a: AnnuityInputs): AnnuityResult {
   let annuityTaxes = 0;
   let total = 0;
   const yearly: AnnuityResult['yearly'] = [];
-  const lumpGross = a.cash != null ? a.cash : a.advertised * a.cashRatio;
+  const lumpGross = a.cash != null && a.cash > 0 ? a.cash : a.advertised * a.cashRatio;
   const lumpTaxes = federalTax(lumpGross, a.filing) + stateRate * Math.max(0, lumpGross - STD_DEDUCTION_2026[a.filing]);
   const lumpNet = lumpGross - lumpTaxes;
   const lumpEnd = lumpNet * Math.pow(1 + g, n);

@@ -6,12 +6,23 @@ import { AnnuityChart } from '../components/viz';
 import Lazy3D from '../components/Lazy3D';
 import { SectionTitle, Stat, Field, Tip, Chips } from '../components/widgets';
 
+interface AnnuityForm {
+  advertised: number;
+  cash?: number;
+  cashRatio: number;
+  years: number;
+  escalator: number;
+  state: string;
+  filing: Filing;
+  investReturn: number;
+}
+
 export default function AnnuityView({ defaultState, filing, onNext, onUseCash }: { defaultState: string; filing: Filing;
   defaultAmount?: number; onNext?: (cash: number) => void; onUseCash?: (cash: number) => void }) {
   const [more, setMore] = useState(false);
-  const [a, setA] = useState({
+  const [a, setA] = useState<AnnuityForm>({
     advertised: 0,
-    cash: 0,
+    cash: undefined,
     cashRatio: 0,
     years: 0,
     escalator: 0,
@@ -22,17 +33,17 @@ export default function AnnuityView({ defaultState, filing, onNext, onUseCash }:
   const r = useMemo(() => computeAnnuity(a), [a]);
   const lumpWins = r.winner === 'lump';
   const [view3D, setView3D] = useState(true);
-  const hasCash = a.cash > 0;
+  const hasCash = (a.cash ?? 0) > 0 || (a.advertised > 0 && a.cashRatio > 0);
   const hasAnnuity = a.advertised > 0;
   const cashModelComplete = Boolean(a.filing && a.state && a.investReturn > 0);
   const annuityModelComplete = cashModelComplete && a.years > 0;
-  const canCompare = hasCash && hasAnnuity && annuityModelComplete && (a.cash > 0 || a.cashRatio > 0);
+  const canCompare = hasCash && hasAnnuity && annuityModelComplete && ((a.cash ?? 0) > 0 || a.cashRatio > 0);
   const missingModel = [
     !a.state ? 'claim state' : null,
     !a.filing ? 'filing status' : null,
     a.investReturn <= 0 ? 'annual earnings rate' : null,
     hasAnnuity && a.years <= 0 ? 'number of payments' : null,
-    hasAnnuity && a.cash <= 0 && a.cashRatio <= 0 ? 'cash-option percentage or direct cash amount' : null,
+    hasAnnuity && !hasCash ? 'cash-option percentage or direct cash amount' : null,
   ].filter(Boolean) as string[];
 
   return (
@@ -47,7 +58,7 @@ export default function AnnuityView({ defaultState, filing, onNext, onUseCash }:
         <div className="hairline-card h-fit space-y-4 p-5 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto">
           <Field label="Cash amount, before tax" tip="The check you could take now, before tax. Not the advertised jackpot." more="trade" help="The cash option on the lottery site. The check you could take now, before tax. Not the advertised jackpot.">
             <input type="number" className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-num" value={a.cash || ''} min={0} step={100000}
-              onChange={(e) => setA({ ...a, cash: +e.target.value || 0 })} />
+              onChange={(e) => setA({ ...a, cash: e.target.value === '' ? undefined : Math.max(0, +e.target.value) })} />
           </Field>
           <Field label="Annuity total" tip="Every annuity check added together. Leave blank if you only want the cash math." more="trade" help="All the checks added together. Usually 30 payments, each 5% larger than the last. Leave blank if you only want the cash math.">
             <input type="number" className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-num" value={a.advertised || ''} min={0} step={1000000}
@@ -140,14 +151,14 @@ export default function AnnuityView({ defaultState, filing, onNext, onUseCash }:
           <div className="mt-4 flex flex-wrap gap-2">
             {onUseCash && hasCash && (
               <Tip text="Copies this cash amount into the calculator as the prize, before tax, and opens the calculator." more="trade">
-              <button type="button" onClick={() => onUseCash(a.cash)} className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground cursor-pointer">
+              <button type="button" onClick={() => onUseCash(a.cash ?? r.lumpGross)} className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground cursor-pointer">
                 Use this cash in the calculator
               </button>
               </Tip>
             )}
             {onNext && (
               <Tip text="Opens the questions. It does not change the numbers you just typed.">
-              <button type="button" onClick={() => onNext(a.cash)} className="rounded-md border border-input px-4 py-2 text-sm font-semibold cursor-pointer">
+              <button type="button" onClick={() => onNext(r.lumpGross)} className="rounded-md border border-input px-4 py-2 text-sm font-semibold cursor-pointer">
                 Back to Goals & Fit
               </button>
               </Tip>
