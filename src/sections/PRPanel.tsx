@@ -76,7 +76,7 @@ export default function PRPanel({ inputs, setInputs, result: r }: Props) {
       </div>
 
       <p className="mt-4 rounded-md bg-secondary px-3 py-2 text-[14px] leading-relaxed text-muted-foreground">
-        How the model treats it: Puerto Rico removes <em>federal</em> tax on post-move capital gains (IRC §933), so the taxable-baseline comparison uses {r.prRate === 0 ? '0%' : '4%'} on gains instead of 23.8% + state.
+        How the model treats it: Puerto Rico removes <em>federal</em> tax on post-move capital gains (IRC §933), so the taxable starting-point comparison uses {r.prRate === 0 ? '0%' : '4%'} on gains instead of 23.8% + state.
         US-source dividends and interest stay federally taxable even in PR — Act 60 portfolios are structured around growth and gains, not yield.
       </p>
 

@@ -92,7 +92,7 @@ export default function EntitiesView({ entities, setEntities, inputs, result, se
     };
     setEntities((prev) => [...prev, item]);
     setInputs((p) => ({ ...p, drawOverrides: { ...p.drawOverrides, 2: Math.max(p.drawOverrides[2] ?? 0, 2_500_000) }, drawEvents: { ...(p.drawEvents ?? {}), 2: 'World sailboat' } }));
-    setNotice('Added the sailboat as a year-2 asset and put $2.5M into the year-2 draw schedule.');
+    setNotice('Added the sailboat as a year-2 asset and put $2.5M into the year-2 withdrawal schedule.');
   };
 
   const entityCard = (e: EntityItem, level = 0): ReactNode => {
@@ -111,7 +111,7 @@ export default function EntitiesView({ entities, setEntities, inputs, result, se
               <p className="mt-0.5 text-sm text-muted-foreground">{e.purpose || classInfo.note}</p>
               {parent && <p className="mt-1 text-[13px] font-medium text-primary">Subsidiary of {parent.name} · {e.ownershipPct ?? 100}% owned</p>}
               {!parent && e.parentId && <p className="mt-1 text-[13px] text-destructive">Parent not found — edit the structure to choose a valid parent or make this top-level.</p>}
-              {e.ppliWrap && <p className="mt-1 text-sm stat-good">PPLI wrapper inside — tax treatment comes from the policy, not the jurisdiction.</p>}
+              {e.ppliWrap && <p className="mt-1 text-sm stat-good">Life-insurance policy inside — tax treatment comes from the policy, not the jurisdiction.</p>}
             </div>
             <div className="shrink-0 text-right">
               <div className="font-num text-lg font-semibold">{fmtCompact(e.amount)}</div>
@@ -185,12 +185,12 @@ export default function EntitiesView({ entities, setEntities, inputs, result, se
           <label className="text-sm font-medium">Funding or asset amount ($)
             <input aria-label="Entity amount" type="number" min={0} step={50000} value={form.amount || ''} onChange={(e) => setForm({ ...form, amount: +e.target.value || 0 })} className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-num" />
           </label>
-          <div className="sm:col-span-2"><Chips chips={[{ label: '$500K', value: 500000 }, { label: '$1M', value: 1000000 }, { label: '$2.5M', value: 2500000 }, { label: '$5M', value: 5000000 }]} value={form.amount} onChange={(v) => setForm({ ...form, amount: v })} hint="The funding or asset value for this structure map. It does not automatically change the draw schedule." /></div>
+          <div className="sm:col-span-2"><Chips chips={[{ label: '$500K', value: 500000 }, { label: '$1M', value: 1000000 }, { label: '$2.5M', value: 2500000 }, { label: '$5M', value: 5000000 }]} value={form.amount} onChange={(v) => setForm({ ...form, amount: v })} hint="The funding or asset value for this structure map. It does not automatically change the withdrawal schedule." /></div>
           <label className="text-sm font-medium">Purchase or funding year
             <select aria-label="Purchase or funding year" value={form.year} onChange={(e) => setForm({ ...form, year: +e.target.value })} className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-normal">{Array.from({ length: HORIZON }, (_, i) => i + 1).map((y) => <option key={y} value={y}>Year {y}</option>)}</select>
           </label>
         </div>
-        {form.type === 'foreign-trust' && <label className="mt-3 flex items-start gap-2 text-sm text-muted-foreground"><input type="checkbox" checked={form.ppliWrap} onChange={(e) => setForm({ ...form, ppliWrap: e.target.checked })} className="mt-1" /><span>Hold a PPLI policy inside this trust — the tax treatment comes from the insurance contract, not the offshore jurisdiction.</span></label>}
+        {form.type === 'foreign-trust' && <label className="mt-3 flex items-start gap-2 text-sm text-muted-foreground"><input type="checkbox" checked={form.ppliWrap} onChange={(e) => setForm({ ...form, ppliWrap: e.target.checked })} className="mt-1" /><span>Hold a private placement life insurance (PPLI) policy inside this trust — the tax treatment comes from the insurance contract, not the offshore jurisdiction.</span></label>}
         <div className="mt-3 rounded-md bg-secondary px-3 py-2 text-sm leading-relaxed text-muted-foreground"><strong className="text-foreground">{ENTITY_CLASS_META[form.assetClass].label}:</strong> {ENTITY_CLASS_META[form.assetClass].note}</div>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{ENTITY_NOTES[form.type]}</p>
         {form.type === 'foreign-trust' && form.ppliWrap && <p className="mt-2 rounded-md bg-[hsl(var(--success-tint))] px-3 py-2 text-sm leading-relaxed stat-good">{PPLI_WRAP_NOTE}</p>}

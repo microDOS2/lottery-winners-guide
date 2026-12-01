@@ -21,7 +21,7 @@ const COLUMN_DEFS = [
   { key: 'fees', label: 'Fees' },
   { key: 'growth', label: 'Growth' },
   { key: 'end', label: 'Ending' },
-  { key: 'capacity', label: 'Capacity' },
+  { key: 'capacity', label: 'Yearly cash estimate' },
 ] as const;
 type ColumnKey = typeof COLUMN_DEFS[number]['key'];
 type TrendClickState = { activeLabel?: string | number };
@@ -107,8 +107,8 @@ export default function ReportsPanel({ r, inp, asm, scenarios, allowTrend = true
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(38 28% 86%)" />
               <XAxis dataKey="year" tick={{ fontSize: 11 }} />
               <YAxis tickFormatter={(v: number) => fmtCompact(v)} tick={{ fontSize: 11 }} width={62} />
-              <Tooltip formatter={(value: number, name: string) => [fmt(value), name === 'stack' ? 'Trust stack' : 'Taxable account']} labelFormatter={(year) => `Year ${year}`} />
-              <Line type="monotone" dataKey="stack" name="Trust stack" stroke="#4C7A3F" strokeWidth={2} dot={false} />
+              <Tooltip formatter={(value: number, name: string) => [fmt(value), name === 'stack' ? 'Trust plan' : 'Taxable account']} labelFormatter={(year) => `Year ${year}`} />
+              <Line type="monotone" dataKey="stack" name="Trust plan" stroke="#4C7A3F" strokeWidth={2} dot={false} />
               <Line type="monotone" dataKey="taxable" name="Taxable account" stroke="#9C9388" strokeWidth={2} dot={false} />
               {selectedYear !== null && <ReferenceLine x={selectedYear} stroke="#E5604A" strokeWidth={2} strokeDasharray="4 3" />}
             </LineChart>
@@ -118,7 +118,7 @@ export default function ReportsPanel({ r, inp, asm, scenarios, allowTrend = true
 
       {selectedRow && (
         <div className="mt-3 rounded-md bg-accent px-3 py-2 text-sm text-accent-foreground" role="status">
-          Year {selectedRow.year}: <strong>{fmt(selectedRow.cash)}</strong> to you · <strong>{fmt(selectedRow.end)}</strong> ending · {selectedRow.cash > selectedRow.capacity ? 'above estimated capacity' : 'within estimated capacity'}
+          Year {selectedRow.year}: <strong>{fmt(selectedRow.cash)}</strong> to you · <strong>{fmt(selectedRow.end)}</strong> ending · {selectedRow.cash > selectedRow.capacity ? 'above estimated yearly cash' : 'within estimated yearly cash'}
         </div>
       )}
 
@@ -153,7 +153,7 @@ export default function ReportsPanel({ r, inp, asm, scenarios, allowTrend = true
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-[12.5px] text-muted-foreground">All {HORIZON} years are present in the table. Red cash means the requested draw is above estimated capacity.</p>
+      <p className="mt-2 text-[12.5px] text-muted-foreground">All {HORIZON} years are present in the table. Red cash means the requested withdrawal is above estimated yearly cash.</p>
     </section>
   );
 }

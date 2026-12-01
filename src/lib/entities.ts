@@ -38,7 +38,7 @@ export const ENTITY_CLASS_META: Record<EntityClass, { label: string; note: strin
   },
   other: {
     label: 'Other purpose',
-    note: 'A custom asset or entity. Describe the purpose clearly so your attorney and CPA can review liability, tax classification, registration, and reporting.',
+    note: 'A custom asset or entity. Describe the purpose clearly so your attorney and certified public accountant (CPA) can review liability, tax classification, registration, and reporting.',
   },
 };
 
@@ -67,15 +67,15 @@ export const JURISDICTIONS = [
 
 export const ENTITY_NOTES: Record<EntityItem['type'], string> = {
   'us-llc':
-    'Privacy and asset separation for US property and vehicles. No change to your federal or state tax — the LLC is a wrapper, not a shelter. Registered agent runs about $100–$300 a year.',
+    'Privacy and asset separation for US property and vehicles. The LLC is a legal container, not a tax shelter. Registered-agent service usually costs about $100–$300 a year.',
   'foreign-llc':
     'For assets held abroad. If it elects corporate treatment, the CFC / Subpart F / GILTI rules can tax you on its income currently, even undistributed. Disregarded entities flow income straight through to you. For a vessel, the flag state matters as much as the LLC jurisdiction.',
   'foreign-trust':
-    'Beneficiary, not trustee — the correct structure for protection. For a US citizen it is not a tax shelter: grantor-trust rules tax gains to you, and non-grantor distributions hit the throwback rules. Reporting: Forms 3520/3520-A and FBAR. Hold a PPLI policy inside if you want the tax-free compounding to come from the insurance contract rather than the jurisdiction.',
+    'Beneficiary, not trustee — the correct structure for protection. For a US citizen it is not a tax shelter: US grantor-trust rules can tax gains to you, and non-grantor distributions may trigger throwback interest. Reporting: Forms 3520/3520-A and FBAR. A life-insurance policy can provide tax-deferred growth through the contract rather than the jurisdiction.',
 };
 
 export const PPLI_WRAP_NOTE =
-  'The trust holds a non-MEC PPLI policy instead of raw investments. Tax-free compounding now comes from the insurance contract (US non-MEC rules), while the foreign trust supplies the asset protection. Withdrawals to basis and policy loans can be tax-free; a lapse with loans outstanding is the thing to avoid.';
+  'The trust holds a non-modified endowment contract (non-MEC) life-insurance policy instead of individual investments. Tax-deferred growth comes from the policy, not the offshore jurisdiction. Withdrawals up to basis and policy loans may be tax-advantaged; an over-loaned policy can lapse and create a large tax bill.';
 
 export const PASSPORTS: Array<{ name: string; cost: string; time: string; note: string }> = [
   {

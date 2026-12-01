@@ -10,8 +10,8 @@ export const COVERED_NET = 2_000_000;
 const ENGINES = ['engine-a', 'engine-b', 'engine-c'] as const;
 
 export const COMBOS: Array<{ name: string; why: string; ids: string[] }> = [
-  { name: 'Steadier check', why: 'Turns on bonds.', ids: ['engine-a'] },
-  { name: 'Larger pile', why: 'Turns on stocks.', ids: ['engine-c'] },
+  { name: 'Steadier yearly cash', why: 'Turns on bonds.', ids: ['engine-a'] },
+  { name: 'Larger amount', why: 'Turns on stocks.', ids: ['engine-c'] },
   { name: 'Bonds and stocks', why: 'Turns on both. The numbers blend the two mixes.', ids: ['engine-a', 'engine-c'] },
   { name: 'Insurance policy', why: 'Turns on the policy.', ids: ['engine-b'] },
   { name: 'Puerto Rico', why: 'Shows the result if you live there.', ids: ['pr-act60'] },
@@ -20,7 +20,7 @@ export const COMBOS: Array<{ name: string; why: string; ids: string[] }> = [
   { name: 'Startup stock', why: 'Turns on startup stock. You still type the dollars.', ids: ['qsbs'] },
   { name: 'Opportunity zone', why: 'Turns on the ten-year lockup. You still type the dollars.', ids: ['oz'] },
   { name: 'Gift', why: 'Turns on a charitable gift. You still type the dollars.', ids: ['charitable'] },
-  { name: 'Borrow', why: 'Turns on a loan. You still type the dollars. The pile is not sold.', ids: ['leverage'] },
+  { name: 'Borrow', why: 'Turns on a loan. You still type the dollars. The investments are not sold.', ids: ['leverage'] },
   { name: 'Foreign trust', why: 'Shows that this does not lower US tax.', ids: ['foreign-trust'] },
   { name: 'Give up citizenship', why: 'Asks what the assets would sell for, and what you paid.', ids: ['expatriation'] },
 ];
@@ -110,7 +110,7 @@ export function describeCombo(inp: Inputs, asm: Assumptions): ComboView {
     heading: 'The numbers',
     lines: [
       `With these on: ${fmt(result.capacity)} a year, and ${fmt(result.stackEnd)} in 30 years.`,
-      `With none of the library on: ${fmt(plain.capacity)} a year, and ${fmt(plain.stackEnd)} in 30 years.`,
+      `With no optional strategies on: ${fmt(plain.capacity)} a year, and ${fmt(plain.stackEnd)} in 30 years.`,
       `Difference: ${fmt(Math.abs(dCash))} ${dCash >= 0 ? 'more' : 'less'} a year, and ${fmt(Math.abs(dEnd))} ${dEnd >= 0 ? 'more' : 'less'} in 30 years.`,
     ],
   });
@@ -120,7 +120,7 @@ export function describeCombo(inp: Inputs, asm: Assumptions): ComboView {
     const w = result.weights;
     const names = engines.map(nameOf).join(', ');
     const policy = engines.includes('engine-b') && result.ppli < PPLI_QP_MIN
-      ? ` The insurance box is ${fmt(result.ppli)}. The minimum is ${fmt(PPLI_QP_MIN)}. This box is under the minimum. The number was not erased. The other boxes were not changed.`
+      ? ` The insurance amount is ${fmt(result.ppli)}. The model minimum is ${fmt(PPLI_QP_MIN)}. Your entered amount is below that minimum and has not been erased. The bond and stock amounts were not changed.`
       : '';
     sections.push({
       heading: 'How the money is split',
@@ -139,13 +139,13 @@ export function describeCombo(inp: Inputs, asm: Assumptions): ComboView {
   if (chosen.includes('legacy')) {
     const over = Math.max(0, result.stackEnd - ESTATE_EXEMPTION);
     const tax = over * ESTATE_RATE;
-    other.push(`Family trust is on. It does not move money. In 25 years the pile is ${fmt(result.stackEnd)}. The federal exclusion used here is ${fmt(ESTATE_EXEMPTION)} per person. Above that is ${fmt(over)}. At 40% that is ${fmt(tax)} if it is still in your estate when you die. A trust changes that only if a lawyer drafts it and you actually give the money away.`);
+    other.push(`Family trust is on. It does not move money. In 30 years the balance is ${fmt(result.stackEnd)}. The federal exclusion used here is ${fmt(ESTATE_EXEMPTION)} per person. Above that is ${fmt(over)}. At 40% that is ${fmt(tax)} if it is still in your estate when you die. A trust changes that only if a lawyer drafts it and you actually give the money away.`);
   }
   if (chosen.includes('pr-act60')) {
-    other.push(`Puerto Rico is on in these numbers. Later investment gains use that path. The prize tax does not change. You would have to live there more than half the year. A mailing address does not count. The pile here is ${fmt(result.stackEnd)}.`);
+    other.push(`Puerto Rico is on in these numbers. Later investment gains use that path. The prize tax does not change. You would have to live there more than half the year. A mailing address does not count. The balance here is ${fmt(result.stackEnd)}.`);
   }
   if (chosen.includes('foreign-trust')) {
-    other.push('Foreign trust is on. The US tax saved in these numbers is $0. A US person who funds it and can benefit from it is taxed as if the trust were not there. It can matter for lawsuits. It does not raise the yearly check or the pile.');
+    other.push('Foreign trust is on. The US tax saved in these numbers is $0. A US person who funds it and can benefit from it is taxed as if the trust were not there. It can matter for lawsuits. It does not raise the yearly cash or the total.');
   }
   if (chosen.includes('expatriation')) {
     other.push(...exitLine(inp));
@@ -153,7 +153,7 @@ export function describeCombo(inp: Inputs, asm: Assumptions): ComboView {
   if (other.length) sections.push({ heading: 'Other things that are on', lines: other });
 
   if (!chosen.length) {
-    sections.push({ heading: 'Nothing on', lines: ['Nothing in the library is on. The numbers are only the cash, the spending, the debt, the home, and the business you already typed.'] });
+    sections.push({ heading: 'Nothing on', lines: ['No optional strategies are on. The numbers are only the cash, spending, debt, home, and business amounts you already typed.'] });
   }
 
   return { result, plain, sections, conflicts: conflicts(chosen) };
@@ -173,15 +173,15 @@ function moneyLine(id: string, result: StackResult, dollars: Record<string, numb
   }
   if (id === 'charitable') {
     if (typed <= 0) return ['Charitable gift: $0. Nothing is given until you type it.'];
-    return [`Charitable gift: ${fmt(typed)}. ${fmt(result.giftPaid)} is not invested. The chart does not lower the prize tax for this. The yearly check and the pile are lower only because the gift is gone.`];
+    return [`Charitable gift: ${fmt(typed)}. ${fmt(result.giftPaid)} is not invested. The chart does not lower the prize tax for this. The yearly cash and the balance are lower only because the gift is gone.`];
   }
   if (id === 'leverage') {
-    if (typed <= 0) return ['Borrowing: $0. The pile is unchanged until you type a loan.'];
+    if (typed <= 0) return ['Borrowing: $0. The plan is unchanged until you type a loan.'];
     const hot = result.equity > 0 && typed > result.equity * 0.3;
     const warn = hot
       ? ` The loan is more than 30% of the stocks (${fmt(result.equity)}). A drop can let the lender sell.`
       : ` The stocks in this result are ${fmt(result.equity)}. If the loan climbs too high when stocks fall, the lender can sell.`;
-    return [`Borrowing: ${fmt(typed)}. The pile is not sold, so the 25-year number does not drop by the loan. You still owe ${fmt(typed)}. This page does not guess the interest.${warn}`];
+    return [`Borrowing: ${fmt(typed)}. The investments are not sold, so the 30-year balance does not drop by the loan. You still owe ${fmt(typed)}. This page does not guess the interest.${warn}`];
   }
   return [];
 }
@@ -195,5 +195,5 @@ function exitLine(inp: Inputs): string[] {
   const coveredLine = covered
     ? `That value is at or over ${fmt(COVERED_NET)}, so the covered-expatriate rules apply here.`
     : `That value is under ${fmt(COVERED_NET)}. The net-worth test is not met by this number alone.`;
-  return [`Giving up citizenship: assets would sell for ${fmt(inp.assetValue)}, you paid ${fmt(inp.costBasis)}, gain is ${fmt(gain)}. ${coveredLine} Exclusion used is ${fmt(EXIT_EXCLUSION)}. Tax at ${pct(EXIT_RATE)} on the gain above that is ${fmt(tax)}. This does not change the yearly check or the 25-year pile. Gifts to a US person after you leave can be taxed at 40%. That is not in the ${fmt(tax)}.`];
+  return [`Giving up citizenship: assets would sell for ${fmt(inp.assetValue)}, you paid ${fmt(inp.costBasis)}, gain is ${fmt(gain)}. ${coveredLine} Exclusion used is ${fmt(EXIT_EXCLUSION)}. Tax at ${pct(EXIT_RATE)} on the gain above that is ${fmt(tax)}. This does not change the yearly cash or the 30-year balance. Gifts to a US person after you leave can be taxed at 40%. That is not in the ${fmt(tax)}.`];
 }

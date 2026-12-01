@@ -22,14 +22,14 @@ export function GoalFirstPanel({ inp, r, setInputs }: { inp: Inputs; r: StackRes
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
         <div><div className="text-[12px] uppercase tracking-wider text-muted-foreground">You have</div><div className="font-num text-xl font-semibold">{fmtCompact(r.core)}</div><p className="text-[12px] text-muted-foreground">invested after tax and reserves</p></div>
         <div><div className="text-[12px] uppercase tracking-wider text-muted-foreground">You want</div><div className="font-num text-xl font-semibold">{fmtCompact(inp.spend)}/yr</div><p className="text-[12px] text-muted-foreground">planned yearly spending</p></div>
-        <div><div className="text-[12px] uppercase tracking-wider text-muted-foreground">The gap</div><div className={`font-num text-xl font-semibold ${gap >= 0 ? 'stat-good' : 'stat-warm'}`}>{fmtCompact(Math.abs(gap))}/yr</div><p className="text-[12px] text-muted-foreground">{gap >= 0 ? 'estimated room above your draw' : 'estimated shortfall above capacity'}</p></div>
+        <div><div className="text-[12px] uppercase tracking-wider text-muted-foreground">The gap</div><div className={`font-num text-xl font-semibold ${gap >= 0 ? 'stat-good' : 'stat-warm'}`}>{fmtCompact(Math.abs(gap))}/yr</div><p className="text-[12px] text-muted-foreground">{gap >= 0 ? 'estimated room above your withdrawal' : 'estimated shortfall above yearly cash'}</p></div>
       </div>
       <p className="mt-3 text-sm text-muted-foreground">Try one change at a time so you can see exactly what caused the outcome to move.</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" onClick={() => setInputs((p) => ({ ...p, spend: Math.round(p.spend * 0.9) }))} className="rounded-md border border-input px-3 py-1.5 text-sm cursor-pointer">Spend 10% less</button>
         <button type="button" onClick={() => setInputs((p) => ({ ...p, dial: Math.min(100, p.dial + 10) }))} className="rounded-md border border-input px-3 py-1.5 text-sm cursor-pointer">Increase income allocation</button>
         <button type="button" onClick={() => setInputs((p) => ({ ...p, dial: Math.max(0, p.dial - 10) }))} className="rounded-md border border-input px-3 py-1.5 text-sm cursor-pointer">Increase growth allocation</button>
-        <button type="button" onClick={() => setInputs((p) => ({ ...p, spend: Math.round(r.capacity) }))} className="rounded-md border border-primary bg-primary/10 px-3 py-1.5 text-sm text-primary cursor-pointer">Use estimated capacity</button>
+        <button type="button" onClick={() => setInputs((p) => ({ ...p, spend: Math.round(r.capacity) }))} className="rounded-md border border-primary bg-primary/10 px-3 py-1.5 text-sm text-primary cursor-pointer">Use yearly cash estimate</button>
       </div>
     </div>
   );
@@ -57,13 +57,13 @@ export function ScenarioFirstPanel({ scenarios, r, onCompare }: { scenarios: (Sc
     <div className="hairline-card p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="font-display text-lg font-semibold">Baseline plan, pinned</h3>
-          <p className="mt-1 text-sm text-muted-foreground">Experiments never overwrite the baseline. Apply an alternative only when you choose.</p>
+          <h3 className="font-display text-lg font-semibold">Starting plan, pinned</h3>
+          <p className="mt-1 text-sm text-muted-foreground">Experiments never overwrite the starting plan. Apply an alternative only when you choose.</p>
         </div>
         <button type="button" onClick={onCompare} className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground cursor-pointer">Compare alternatives</button>
       </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
-        <div className="rounded-md bg-accent p-3"><div className="text-[12px] font-medium">Current baseline</div><div className="font-num text-lg font-semibold">{fmtCompact(r.core)}</div><p className="text-[12px] text-muted-foreground">{fmtCompact(r.capacity)}/yr · {fmtCompact(r.stackEnd)} at year {HORIZON}</p></div>
+        <div className="rounded-md bg-accent p-3"><div className="text-[12px] font-medium">Current starting plan</div><div className="font-num text-lg font-semibold">{fmtCompact(r.core)}</div><p className="text-[12px] text-muted-foreground">{fmtCompact(r.capacity)}/yr · {fmtCompact(r.stackEnd)} at year {HORIZON}</p></div>
         {scenarios.filter((s): s is ScenarioSlot => !!s).slice(0, 2).map((s, i) => (
           <div key={i} className="rounded-md bg-secondary p-3"><div className="text-[12px] font-medium">Saved alternative {s.name}</div><div className="font-num text-lg font-semibold">{fmtCompact(s.result.core)}</div><p className="text-[12px] text-muted-foreground">{fmtCompact(s.result.capacity)}/yr · {fmtCompact(s.result.stackEnd)} at year {HORIZON}</p></div>
         ))}
@@ -80,7 +80,7 @@ export function MobileSummaryPanel({ inp, r }: { inp: Inputs; r: StackResult }) 
     <div className="hairline-card p-5">
       <h3 className="font-display text-xl font-semibold">{verdict}</h3>
       <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
-        <div><span className="text-muted-foreground">Safe yearly cash</span><div className="font-num text-lg font-semibold">{fmtCompact(r.capacity)}</div></div>
+        <div><span className="text-muted-foreground">Estimated yearly cash</span><div className="font-num text-lg font-semibold">{fmtCompact(r.capacity)}</div></div>
         <div><span className="text-muted-foreground">At year {HORIZON}</span><div className="font-num text-lg font-semibold">{fmtCompact(r.stackEnd)}</div></div>
       </div>
       <p className="mt-3 text-sm font-medium text-primary">Next: {next}</p>

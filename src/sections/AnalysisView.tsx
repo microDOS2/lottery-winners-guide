@@ -15,8 +15,8 @@ export default function AnalysisView({ inputs, asm }: Props) {
   const [preset, setPreset] = useState<string | null>(null);
   const asmFor = (key: keyof Assumptions, value: number) => ({ ...asm, [key]: value });
   const PRESETS: Array<{ id: string; label: string; note: string; apply: () => Assumptions }> = [
-    { id: 'crash', label: '2008-style crash', note: 'Stocks grow at 5% instead of the baseline every year. This is a sustained lower-return scenario, not a one-year crash.', apply: () => asmFor('eqGrowth', 0.05) },
-    { id: 'lowmuni', label: 'Muni yields halve', note: 'Tax-free bond interest drops to ~2.1%. Tests the income floor.', apply: () => asmFor('muniYield', 0.02125) },
+    { id: 'crash', label: '2008-style crash', note: 'Stocks grow at 5% instead of the starting assumption every year. This is a sustained lower-return scenario, not a one-year crash.', apply: () => asmFor('eqGrowth', 0.05) },
+    { id: 'lowmuni', label: 'Municipal bond yields halve', note: 'Generally federally tax-free bond interest drops to ~2.1%. Tests the income floor.', apply: () => asmFor('muniYield', 0.02125) },
     { id: 'inflation', label: '1970s inflation', note: 'Inflation at 6%. Your spending target grows much faster.', apply: () => asmFor('inflation', 0.06) },
   ];
   const hasPrize = inputs.amount > 0;
@@ -53,11 +53,11 @@ export default function AnalysisView({ inputs, asm }: Props) {
       <div className="hairline-card p-6 md:p-8">
         <h3 className="text-lg font-semibold flex items-center gap-2">
           What these two tools tell you
-          <Explainer text="Neither tool predicts the future. The first shows which assumptions your plan leans on hardest. The second rolls the dice hundreds of times to show a range of outcomes instead of one rosy line." />
+          <Explainer text="Neither tool predicts the future. The first shows which assumptions your plan leans on hardest. The second runs hundreds of random simulations to show a range of outcomes instead of one optimistic line." />
         </h3>
         <ul className="mt-3 space-y-2 text-[15px] leading-relaxed text-muted-foreground list-disc pl-5">
           <li><strong className="text-foreground">Which guesses matter most</strong> nudges each assumption up and down by {ppLabel} and re-runs your whole plan. If one guess swings your ending balance far more than the others, that's the number to get right — or to be conservative about.</li>
-          <li><strong className="text-foreground">What if markets misbehave?</strong> replays your plan {mc.trials} times with stock returns bouncing around year to year, the way real markets do. You get a bad case, a typical case, a good case, and the share of runs where the money lasts all {HORIZON} years.</li>
+          <li><strong className="text-foreground">What if markets perform poorly</strong> replays your plan {mc.trials} times with stock returns varying year to year, the way real markets do. You get a bad case, a typical case, a good case, and the share of runs where the money lasts all {HORIZON} years.</li>
         </ul>
       </div>
 
@@ -112,23 +112,23 @@ export default function AnalysisView({ inputs, asm }: Props) {
               </div>
               <div className="mt-1 text-[13px] text-muted-foreground font-num">
                 End balance {fmtCompact(Math.min(r.lowEnd, r.highEnd))}–{fmtCompact(Math.max(r.lowEnd, r.highEnd))}
-                {' · '}safe to take {fmt(Math.min(r.lowSafe, r.highSafe))}–{fmt(Math.max(r.lowSafe, r.highSafe))}/yr
+                {' · '}flat withdrawal to zero {fmt(Math.min(r.lowSafe, r.highSafe))}–{fmt(Math.max(r.lowSafe, r.highSafe))}/yr
               </div>
             </div>
           ))}
         </div>
 
         <Limit>
-          Your plan as entered: {fmtCompact(sens.baseEnd)} left in {HORIZON} years, safe to take about {fmt(sens.baseSafe)} a year.
-          “Safe to take” is the flat yearly amount that spends the stack down to roughly zero at the horizon.
+          Your plan as entered leaves {fmtCompact(sens.baseEnd)} in {HORIZON} years. As a separate calculation, a flat yearly withdrawal of about {fmt(sens.baseSafe)} would spend the plan down to roughly zero by then.
+          “Flat withdrawal to zero” is not the same as the dashboard’s “estimated yearly cash,” which aims to keep the original investment intact.
         </Limit>
       </div>
 
       {/* ---------- Monte Carlo ---------- */}
       <div className="hairline-card p-6 md:p-8">
-        <h3 className="text-lg font-semibold">What if markets misbehave?</h3>
+        <h3 className="text-lg font-semibold">What if markets perform poorly</h3>
         <p className="mt-2 text-[15px] leading-relaxed">
-          We replayed your plan <strong>{mc.trials} times</strong>, letting each year's stock return and muni yield bounce
+          We replayed your plan <strong>{mc.trials} times</strong>, letting each year's stock return and municipal bond yield vary
           around randomly the way real markets do. In <strong>{survivedCount} of {mc.trials} runs</strong> the money
           lasted all {HORIZON} years.
         </p>
@@ -180,8 +180,8 @@ export default function AnalysisView({ inputs, asm }: Props) {
         <Limit>
           What this assumes: {mc.trials} runs with a fixed random starting point, so the chart is the same every time you look.
           Each year's stock growth is drawn from a bell curve centered on your {pct(asm.eqGrowth)} assumption with a wide ±16%
-          spread; muni yield is centered on {pct(asm.muniYield)} with a ±5% spread. The insurance engine grows at its fixed
-          {pct(asm.ppliGrowth)} rate. This is a simplified replay of the main model: any investment sleeve is folded into
+          spread; municipal bond yield is centered on {pct(asm.muniYield)} with a ±5% spread. The insurance portion grows at its fixed
+          {pct(asm.ppliGrowth)} rate. This is a simplified replay of the main model: any optional strategy is folded into
           stocks, and the extra tax on dipping into principal is skipped — so treat the lines as a range of plausible
           outcomes, not a forecast.
         </Limit>

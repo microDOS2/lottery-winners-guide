@@ -52,8 +52,8 @@ interface Props {
 const LETTERS = 'ABCDE';
 
 const SECTION_META: Array<{ id: string; title: string; purpose: string }> = [
-  { id: 'flow', title: 'Money flow', purpose: 'Where the money goes after the lottery pays you: reserves first, then the engines, then the anonymous LLC.' },
-  { id: 'compare', title: 'Scenario comparison', purpose: 'Save a few different setups and see which life each one buys — yearly cash, fees, and the pile at the end.' },
+  { id: 'flow', title: 'Money flow', purpose: 'Where the money goes after the lottery pays you: reserves first, then the investments, then the anonymous LLC.' },
+  { id: 'compare', title: 'Scenario comparison', purpose: 'Save a few different setups and see which life each one buys — yearly cash, fees, and the ending balance.' },
 ];
 
 interface Layout { order: string[] }
@@ -131,7 +131,7 @@ export default function CalculatorView(p: Props) {
 
   const sectionNode = (id: string) => {
     switch (id) {
-      case 'flow': return <div className="hairline-card p-5"><h3 className="font-display text-lg font-semibold">The money flow</h3><p className="mt-1 mb-3 text-sm text-muted-foreground">Reserves come out first; only what remains goes into the investment engines.</p><FlowLive result={r} entities={p.entities} /></div>;
+      case 'flow': return <div className="hairline-card p-5"><h3 className="font-display text-lg font-semibold">The money flow</h3><p className="mt-1 mb-3 text-sm text-muted-foreground">Reserves come out first; only what remains goes into the investments.</p><FlowLive result={r} entities={p.entities} /></div>;
       case 'compare': return <ScenarioCompare {...p} scenarioResults={scenarioResults} />;
       default: return null;
     }
@@ -139,7 +139,7 @@ export default function CalculatorView(p: Props) {
 
   const scenarioButtons = (
     <div className="hairline-card space-y-3 p-4">
-      <div className="flex items-center gap-1 text-[15px] font-medium">Save or download<Explainer text="Save keeps this setup in this browser as A, B, C, D, or E. Open puts a saved setup back on the page. Download writes a spreadsheet of the current numbers and every saved setup." /></div>
+      <div className="flex items-center gap-1 text-[15px] font-medium">Save or download<Explainer text="Save stores this setup in this browser as A, B, C, D, or E. Open loads a saved setup back onto the page. Download creates a spreadsheet of the current numbers and every saved setup." /></div>
       <div className="flex flex-wrap items-center gap-2">
         {[0, 1, 2, 3, 4].map((i) => (
           <Tip key={i} text={p.scenarios[i] ? `Replace saved setup ${LETTERS[i]} with the numbers on screen.` : `Save the numbers on screen as setup ${LETTERS[i]}.`}>
@@ -149,7 +149,7 @@ export default function CalculatorView(p: Props) {
         {p.scenarios.some(Boolean) && p.scenarios.map((s, i) => s ? (
           <Tip key={`open-${i}`} text={`Put saved setup ${LETTERS[i]} back on the page.`}><button type="button" onClick={() => { setReserveNowSelected(false); p.loadScenario(i); }} className="rounded-md border border-primary/40 bg-primary/10 px-3 py-1.5 text-sm font-medium text-primary cursor-pointer">Open {LETTERS[i]}</button></Tip>
         ) : null)}
-        <Tip text={`Downloads a spreadsheet of the current numbers, the ${HORIZON}-year line, fees, and saved setups.`}><button type="button" onClick={() => downloadPlan(inp, asm, r, p.scenarios)} className="rounded-md bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground cursor-pointer">Download plan</button></Tip>
+        <Tip text={`Creates a spreadsheet of the current numbers, the ${HORIZON}-year schedule, fees, and saved setups.`}><button type="button" onClick={() => downloadPlan(inp, asm, r, p.scenarios)} className="rounded-md bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground cursor-pointer">Download plan</button></Tip>
       </div>
     </div>
   );
@@ -159,7 +159,7 @@ export default function CalculatorView(p: Props) {
       {scenarioButtons}
       {p.notice && <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-primary/40 bg-accent px-4 py-3 text-sm"><p>{p.notice.text}</p><div className="flex gap-2">{p.notice.undo && <button type="button" onClick={p.undoNotice} className="rounded-md bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground cursor-pointer">Undo</button>}<button type="button" onClick={p.dismissNotice} className="rounded-md px-3 py-1.5 text-sm text-muted-foreground cursor-pointer">Dismiss</button></div></div>}
 
-      <SectionTitle num="01" title={<>Your plan, <span className="sig-italic">one step at a time</span></>} blurb="Edit a choice and watch the outcome strip and full 30-year schedule change immediately. Each group of answers is followed directly by its result." />
+      <SectionTitle num="01" title={<>Your plan, <span className="sig-italic">one step at a time</span></>} blurb="Change a choice and watch the summary bar and full 30-year schedule update immediately. Each answer is followed by its result." />
       <DashboardOptions layout={layoutMode} setLayout={setLayoutMode} control={controlMode} setControl={setControlMode} />
       <OutcomeStrip inp={inp} r={r} />
     </>
@@ -169,13 +169,13 @@ export default function CalculatorView(p: Props) {
     <>
       <FlowSection step="1" title="Start with the winnings" purpose="The prize and the first tax bill come before every other decision.">
         <div className="hairline-card space-y-4 p-5 no-print">
-          <div className="flex items-center justify-between"><h3 className="font-display text-lg font-semibold">Your numbers</h3><Tip text="Clears the prize and puts every input back to the start."><button onClick={() => { setReserveNowSelected(false); p.resetAll(); }} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary cursor-pointer"><RotateCcw className="h-3 w-3" /> Reset</button></Tip></div>
+          <div className="flex items-center justify-between"><h3 className="font-display text-lg font-semibold">Your numbers</h3><Tip text="Clears the prize and resets every input to the start."><button onClick={() => { setReserveNowSelected(false); p.resetAll(); }} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary cursor-pointer"><RotateCcw className="h-3 w-3" /> Reset</button></Tip></div>
           <Field label="Where you live now" tip="The state that taxes the prize, and future income if you stay." more="move" help="Sets the state tax on the prize — and on future income if you stay.">
             <select className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm" value={inp.state} onChange={(e) => set('state', e.target.value)}>{STATES.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}</select>
           </Field>
           {st.code === 'CA' && <p className="text-[13px] leading-snug text-muted-foreground">State tax is $0 only for a California Lottery prize bought in California. An out-of-state ticket is taxed, and later investment income is still taxed.</p>}
           <div data-tour="amount"><Field label="Prize amount ($)" tip="The cash option, or what is left if tax is already paid. Not the advertised jackpot." more="assumptions" help={inp.basis === 'gross' ? 'The cash amount before tax.' : 'Money already in hand after tax.'}>
-            <AmountControl label="Prize amount ($)" value={inp.amount} onChange={(v) => set('amount', v)} totalMoney={r.core} mode={controlMode} purpose="prize" chips={[{ label: '$5M', value: 5000000 }, { label: '$18M', value: 18000000 }, { label: '$100M', value: 100000000 }]} hint="Examples only. Type the gross cash option or the net pool, matching Before/After tax." />
+            <AmountControl label="Prize amount ($)" value={inp.amount} onChange={(v) => set('amount', v)} totalMoney={r.core} mode={controlMode} purpose="prize" chips={[{ label: '$5M', value: 5000000 }, { label: '$18M', value: 18000000 }, { label: '$100M', value: 100000000 }]} hint="Examples only. Type the gross cash option or the net amount, matching Before/After tax." />
           </Field></div>
           <div className="flex gap-2">{(['gross', 'net'] as const).map((b) => <Tip key={b} text={b === 'gross' ? 'The number is the cash option before tax. The calculator subtracts tax.' : 'The number is money you already have. Tax is not subtracted again.'} more="assumptions"><button onClick={() => set('basis', b)} className={`flex-1 rounded-md border px-3 py-2 text-sm cursor-pointer ${inp.basis === b ? 'border-primary bg-accent text-accent-foreground font-medium' : 'border-input bg-card text-muted-foreground'}`}>{b === 'gross' ? 'Before tax' : 'After tax'}</button></Tip>)}</div>
           <Field label="Filing status" help="Used only for the federal estimate on the prize."><select className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm" value={inp.filing} onChange={(e) => set('filing', e.target.value as Inputs['filing'])}><option value="single">Single</option><option value="mfj">Married filing jointly</option></select></Field>
@@ -190,32 +190,32 @@ export default function CalculatorView(p: Props) {
 
       <FlowSection step="2" title="Choose the life it pays for" purpose="Set the spending target and its shape. The answer appears directly below the controls.">
         <div className="hairline-card space-y-4 p-5 no-print">
-          <div data-tour="spend"><Field label="How much you want to spend each year" tip="The check you want from year 2 on. If it is bigger than what the investments can pay, the pile gets spent." more="trade" help="The exact amount, in dollars.">
+          <div data-tour="spend"><Field label="How much you want to spend each year" tip="The yearly amount you want starting in year 2. If it is larger than what the investments can support, the balance is spent down." more="trade" help="The exact amount, in dollars.">
             <AmountControl label="How much you want to spend each year" value={inp.spend} onChange={(v) => set('spend', v)} totalMoney={r.core} mode={controlMode} purpose="spend" chips={[{ label: '$100K/yr', value: 100000 }, { label: '$400K/yr', value: 400000 }, { label: '$1M/yr', value: 1000000 }]} hint="What you want to live on each year. This is a target, not a forced withdrawal." rate={r.blendedDraw} />
           </Field></div>
-          <Field label="How much should be left at the end?" help="Choose a legacy goal. This does not change your yearly draw unless you deliberately use the solved amount.">
-            <select className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm" value={inp.leaveTarget} onChange={(e) => applyLeaveTarget(e.target.value)}><option value="max">As much as possible</option><option value="75">Leave 75% of the core</option><option value="50">Leave half the core</option><option value="25">Leave 25% of the core</option><option value="0">Spend it all (or close to it)</option></select>
+          <Field label="How much should be left at the end?" help="Choose a legacy goal. This does not change your yearly withdrawal unless you deliberately use the solved amount.">
+            <select className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm" value={inp.leaveTarget} onChange={(e) => applyLeaveTarget(e.target.value)}><option value="max">As much as possible</option><option value="75">Leave 75% of the invested amount</option><option value="50">Leave half the invested amount</option><option value="25">Leave 25% of the invested amount</option><option value="0">Spend it all (or close to it)</option></select>
           </Field>
-          {inp.leaveTarget !== 'max' && <div className="rounded-md bg-accent px-3 py-2 text-[13.5px] leading-relaxed text-accent-foreground">{solvedDraw !== null ? <>A draw of about <span className="font-num font-semibold">{fmt(solvedDraw)}/yr</span> would reach that goal. Your current draw is <span className="font-num font-semibold">{fmt(inp.spend)}/yr</span>—unchanged unless you choose it.<button type="button" onClick={() => p.setInputs((prev) => ({ ...prev, spend: solvedDraw, flatDraw: true, drawOverrides: {}, drawEvents: {} }))} className="mt-2 block rounded-md bg-primary px-3 py-1.5 text-[12px] font-semibold text-primary-foreground cursor-pointer">Use this as my yearly draw</button></> : <>Your current draw is <span className="font-num font-semibold">{fmt(inp.spend)}/yr</span>—unchanged by the goal.</>}</div>}
-          <div className="flex items-center justify-between rounded-md bg-secondary px-3 py-2"><span className="text-[14px]">Grow draw with inflation</span><button title={inp.flatDraw ? 'Spending stays the same dollar amount every year. Click to let it rise with inflation.' : 'Spending rises each year with inflation. Click for a flat dollar amount.'} onClick={() => set('flatDraw', !inp.flatDraw)} className={`rounded-full px-3 py-1 text-sm font-medium cursor-pointer ${inp.flatDraw ? 'bg-card border border-input text-muted-foreground' : 'bg-primary text-primary-foreground'}`}>{inp.flatDraw ? 'Off — flat draw' : 'On'}</button></div>
+          {inp.leaveTarget !== 'max' && <div className="rounded-md bg-accent px-3 py-2 text-[13.5px] leading-relaxed text-accent-foreground">{solvedDraw !== null ? <>A yearly withdrawal of about <span className="font-num font-semibold">{fmt(solvedDraw)}/yr</span> would reach that goal. Your current yearly withdrawal is <span className="font-num font-semibold">{fmt(inp.spend)}/yr</span>—unchanged unless you choose it.<button type="button" onClick={() => p.setInputs((prev) => ({ ...prev, spend: solvedDraw, flatDraw: true, drawOverrides: {}, drawEvents: {} }))} className="mt-2 block rounded-md bg-primary px-3 py-1.5 text-[12px] font-semibold text-primary-foreground cursor-pointer">Use this as my yearly withdrawal</button></> : <>Your current yearly withdrawal is <span className="font-num font-semibold">{fmt(inp.spend)}/yr</span>—unchanged by the goal.</>}</div>}
+          <div className="flex items-center justify-between rounded-md bg-secondary px-3 py-2"><span className="text-[14px]">Grow withdrawals with inflation</span><button title={inp.flatDraw ? 'Spending stays the same dollar amount every year. Click to let it rise with inflation.' : 'Spending rises each year with inflation. Click for a flat dollar amount.'} onClick={() => set('flatDraw', !inp.flatDraw)} className={`rounded-full px-3 py-1 text-sm font-medium cursor-pointer ${inp.flatDraw ? 'bg-card border border-input text-muted-foreground' : 'bg-primary text-primary-foreground'}`}>{inp.flatDraw ? 'Off — flat withdrawal' : 'On'}</button></div>
         </div>
-        <div data-tour="capacity"><Stat label="Safe to take per year" tip="The most the mix can pay each year without selling the pile. Spending more than this eats principal." more="trade" value={fmtCompact(r.capacity)} sub={r.plannedDrawY2 > 0 ? `your schedule draws ${fmtCompact(r.plannedDrawY2)} in year 2` : `available from month 13 · blended ${pct(r.blendedDraw)}`} tone="warm" /></div>
-        {inp.amount > 0 && !r.sustainable && <Warning>Your spending target is more than the stack can safely pay. You want {fmt(inp.spend)}/yr but the estimated capacity is {fmt(r.capacity)}/yr. A similar core would need to be roughly <strong>{fmt(r.requiredCore)}</strong>.</Warning>}
-        {inp.amount > 0 && r.depletedYear && <Warning>The stack runs dry around year {r.depletedYear} at this draw schedule. Lower the draw, change the mix, or give the core more time to grow.</Warning>}
+        <div data-tour="capacity"><Stat label="Estimated yearly cash" tip="Estimated amount you can take out each year while keeping your original investment intact. Taking out more than this starts using up that money." more="trade" value={fmtCompact(r.capacity)} sub={r.plannedDrawY2 > 0 ? `your scheduled withdrawal in year 2: ${fmtCompact(r.plannedDrawY2)}` : `available from month 13 · blended ${pct(r.blendedDraw)}`} tone="warm" /></div>
+        {inp.amount > 0 && !r.sustainable && <Warning>Your spending target is more than the plan can support. You want {fmt(inp.spend)}/yr but the estimated yearly cash is {fmt(r.capacity)}/yr. A similar invested amount would need to be roughly <strong>{fmt(r.requiredCore)}</strong>.</Warning>}
+        {inp.amount > 0 && r.depletedYear && <Warning>The plan runs out of money around year {r.depletedYear} at this withdrawal schedule. Lower the yearly amount, change the mix, or let the invested amount grow longer.</Warning>}
       </FlowSection>
 
       <FlowSection step="3" title="Decide what to set aside now" purpose="A year-1 reserve reduces the invested balance immediately. A later purchase should stay invested until it is needed.">
         <div className="hairline-card space-y-4 p-5 no-print">
-          <div><h3 className="font-display text-lg font-semibold">Property or vehicle purchase</h3><p className="mt-1 text-sm leading-relaxed text-muted-foreground">Choose <strong>No year-1 purchase</strong> if the purchase is more than 12 months away. For a later home, boat, or vehicle, use the custom draw schedule or Entities &amp; Assets in the purchase year instead of carving cash out today.</p></div>
+          <div><h3 className="font-display text-lg font-semibold">Property or vehicle purchase</h3><p className="mt-1 text-sm leading-relaxed text-muted-foreground">Choose <strong>No year-1 purchase</strong> if the purchase is more than 12 months away. For a later home, boat, or vehicle, use the custom withdrawal schedule or Entities &amp; Assets in the purchase year instead of taking cash out today.</p></div>
           <div className="flex flex-col gap-2 sm:flex-row">
             <button type="button" onClick={() => { setReserveNowSelected(false); set('entity4', 0); }} className={`rounded-md border px-4 py-3 text-left text-sm cursor-pointer ${reserveTiming === 'later' ? 'border-primary bg-accent font-medium' : 'border-input bg-card text-muted-foreground'}`}>No year-1 purchase — keep it invested</button>
             <button type="button" onClick={() => setReserveNowSelected(true)} className={`rounded-md border px-4 py-3 text-left text-sm cursor-pointer ${reserveTiming === 'now' ? 'border-primary bg-accent font-medium' : 'border-input bg-card text-muted-foreground'}`}>Year-1 purchase — set cash aside now</button>
           </div>
-          {reserveTiming === 'now' && <Field label="Cash needed in the first 12 months ($)" help="This amount comes out of the after-tax pool now and is held by Entity #4 for the purchase. It is not invested in the three engines."><AmountControl label="Cash needed in the first 12 months ($)" value={inp.entity4} onChange={(v) => set('entity4', v)} totalMoney={r.core} mode={controlMode} purpose="purchase" chips={[{ label: '$500K', value: 500000 }, { label: '$1.5M', value: 1500000 }, { label: '$3M', value: 3000000 }]} hint="Use only for a purchase expected in year 1. Enter $0 if you are not buying yet." /></Field>}
-          {reserveTiming === 'later' && <p className="rounded-md bg-secondary px-3 py-2 text-sm text-muted-foreground">Nothing is reserved for property or vehicles now, so this choice does not reduce today’s investment core.</p>}
+          {reserveTiming === 'now' && <Field label="Cash needed in the first 12 months ($)" help="This amount comes out of the after-tax amount now and is held by Entity #4 for the purchase. It is not invested in the three strategies."><AmountControl label="Cash needed in the first 12 months ($)" value={inp.entity4} onChange={(v) => set('entity4', v)} totalMoney={r.core} mode={controlMode} purpose="purchase" chips={[{ label: '$500K', value: 500000 }, { label: '$1.5M', value: 1500000 }, { label: '$3M', value: 3000000 }]} hint="Use only for a purchase expected in year 1. Enter $0 if you are not buying yet." /></Field>}
+          {reserveTiming === 'later' && <p className="rounded-md bg-secondary px-3 py-2 text-sm text-muted-foreground">Nothing is reserved for property or vehicles now, so this choice does not reduce today’s invested amount.</p>}
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Stat label="Year-1 living reserve" tip="The first year of spending, plus setup cost, held back. The investments are not touched in year 1." more="trade" value={fmtCompact(r.yr1Reserve)} sub="spending + setup, in Trust #1" />
+          <Stat label="Year-1 spending reserve" tip="The first year of spending, plus setup cost, held back. The investments are not touched in year 1." more="trade" value={fmtCompact(r.yr1Reserve)} sub="spending + setup, in Trust #1" />
           <Stat label="Money left to invest" tip="What is left after tax, debt, the first-year reserve, and anything else you deliberately set aside." more="trade" value={fmtCompact(r.core)} sub={inp.entity4 > 0 ? `${fmtCompact(inp.entity4)} is held for the year-1 purchase` : 'no property/vehicle cash carved out'} />
         </div>
       </FlowSection>
@@ -226,23 +226,23 @@ export default function CalculatorView(p: Props) {
           <div className="flex items-center justify-between rounded-md bg-secondary px-3 py-2"><span className="text-[14px]">Manual allocation</span><button title={inp.mode === 'manual' ? 'You are setting the split yourself. Click to let the slider set it.' : 'The slider sets the split. Click to set your own mix.'} onClick={() => set('mode', inp.mode === 'manual' ? 'balanced' : 'manual')} className={`rounded-full px-3 py-1 text-sm font-medium cursor-pointer ${inp.mode === 'manual' ? 'bg-primary text-primary-foreground' : 'bg-card border border-input text-muted-foreground'}`}>{inp.mode === 'manual' ? 'On' : 'Off'}</button></div>
           {inp.mode === 'manual' && <ManualAlloc inputs={inp} setInputs={p.setInputs} />}
           <div className="rounded-md border border-input p-3"><div className="text-[13px] font-medium">Optional residency change</div><p className="mt-1 text-[12.5px] leading-snug text-muted-foreground">No special residency plan is assumed unless you choose one. The prize itself is still taxed where you claimed it.</p><select className="mt-2 w-full rounded-md border border-input bg-card px-3 py-2 text-sm" value={inp.residency} onChange={(e) => set('residency', e.target.value as Inputs['residency'])}><option value="none">No special residency plan</option><option value="stay">Stay put in {st.name}</option><option value="second">Second home + domicile in {tg.name} (&lt;183 days)</option><option value="move">Full move to {tg.name}</option><option value="pr">Move to Puerto Rico (Act 60 decree)</option></select>
-            {(inp.residency === 'second' || inp.residency === 'move') && <Field label="State you might move to" help="This changes the modeled future state-tax drag, not the tax on the original prize."><select className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm" value={inp.target} onChange={(e) => set('target', e.target.value)}>{STATES.map((s) => <option key={s.code} value={s.code}>{s.name}{s.noTax ? ' — 0% tax' : ''}</option>)}</select></Field>}
+            {(inp.residency === 'second' || inp.residency === 'move') && <Field label="State you might move to" help="This changes the modeled future state tax cost, not the tax on the original prize."><select className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm" value={inp.target} onChange={(e) => set('target', e.target.value)}>{STATES.map((s) => <option key={s.code} value={s.code}>{s.name}{s.noTax ? ' — 0% tax' : ''}</option>)}</select></Field>}
           </div>
-          <div className="rounded-md border border-input p-3"><div className="flex items-center justify-between gap-2"><div className="text-[13px] font-medium">Optional strategy sleeve</div><button type="button" onClick={p.onOpenLibrary} className="text-[12.5px] text-primary hover:underline cursor-pointer">Strategy library</button></div>{!inp.sleeve ? <p className="mt-1 text-[12.5px] leading-snug text-muted-foreground">None. One sleeve at a time—choosing another replaces it. OZ, QSBS, and real estate can change the projection; other entries are explanatory.</p> : <SleeveCard inp={inp} setInputs={p.setInputs} amount={r.sleeveAmount} />}</div>
+          <div className="rounded-md border border-input p-3"><div className="flex items-center justify-between gap-2"><div className="text-[13px] font-medium">Optional strategy</div><button type="button" onClick={p.onOpenLibrary} className="text-[12.5px] text-primary hover:underline cursor-pointer">Strategy library</button></div>{!inp.sleeve ? <p className="mt-1 text-[12.5px] leading-snug text-muted-foreground">None. One extra strategy at a time—choosing another replaces it. Opportunity Zone (OZ), qualified small business stock (QSBS), and real estate can change the projection; other entries are explanatory.</p> : <SleeveCard inp={inp} setInputs={p.setInputs} amount={r.sleeveAmount} />}</div>
         </div>
         <PpliChoice inp={inp} setInputs={p.setInputs} />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Stat label="Bonds" tip="The bond ladder. It pays the bond rate, tax-free, and the principal does not grow." more="bonds" value={fmtCompact(r.muni)} sub={`${pct(w.a)} · ${fmtCompact(r.muni * asm.muniYield)}/yr`} />
-          <Stat label="Insurance policy" tip="Life insurance on a person, with an investment wrapper. It is not insurance for the lottery principal." more="policy" value={inp.ppliEnabled === false ? 'Not included' : fmtCompact(r.ppli)} sub={inp.ppliEnabled === false ? 'its share is split between bonds and stocks' : r.qpOk ? `${fmtCompact(r.ppli * asm.ppliDraw)}/yr capacity` : `under the ${fmtCompact(PPLI_QP_MIN)} minimum`} />
-          <Stat label="Stocks" tip="The direct-indexed equity allocation and its spendable slice." more="stocks" value={fmtCompact(r.equity)} sub={`${fmtCompact(r.equity * asm.eqDraw)}/yr capacity`} />
+          <Stat label="Bonds" tip="The bond ladder. It pays the bond rate, generally free from federal income tax, and the principal does not grow." more="bonds" value={fmtCompact(r.muni)} sub={`${pct(w.a)} · ${fmtCompact(r.muni * asm.muniYield)}/yr`} />
+          <Stat label="Insurance policy" tip="Life insurance on a person, with an investment account inside. It is not insurance for the lottery principal." more="policy" value={inp.ppliEnabled === false ? 'Not included' : fmtCompact(r.ppli)} sub={inp.ppliEnabled === false ? 'its share is split between bonds and stocks' : r.qpOk ? `${fmtCompact(r.ppli * asm.ppliDraw)}/yr estimated cash` : `under the ${fmtCompact(PPLI_QP_MIN)} minimum`} />
+          <Stat label="Stocks" tip="The stock allocation and the part you can spend each year." more="stocks" value={fmtCompact(r.equity)} sub={`${fmtCompact(r.equity * asm.eqDraw)}/yr estimated cash`} />
         </div>
-        {inp.ppliEnabled !== false && <Limit>Insurance-wrapper minimum: {fmtCompact(PPLI_QP_MIN)}. Current allocation: {fmtCompact(r.ppli)}. {r.qpOk ? 'That meets the model minimum.' : 'That is under the minimum; your entered mix was not silently erased.'}</Limit>}
+        {inp.ppliEnabled !== false && <Limit>Minimum policy allocation: {fmtCompact(PPLI_QP_MIN)}. Current allocation: {fmtCompact(r.ppli)}. {r.qpOk ? 'That meets the model minimum.' : 'That is under the minimum; your entered mix was not silently erased.'}</Limit>}
         {inp.residency === 'pr' && <PRPanel inputs={inp} setInputs={p.setInputs} result={r} />}
       </FlowSection>
 
       <FlowSection step="5" title="Add costs and assumptions" purpose="Nothing is silently filled in. Choose a planning scenario, build your own, or deliberately model $0.">
         <div className="hairline-card space-y-4 p-5 no-print">
-          <Field label="One-time structure setup costs ($)" help="Year-1 legal and professional work: trusts drafted, PPLI placed, LLCs formed, and custody opened. These are separate from annual costs."><input type="number" className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-num" value={inp.setupCost || ''} min={0} step={5000} onChange={(e) => set('setupCost', +e.target.value || 0)} /><Chips chips={[{ label: '$0 for now', value: 0 }, { label: '$50K', value: 50000 }, { label: '$75K', value: 75000 }, { label: '$125K', value: 125000 }]} value={inp.setupCost} onChange={(v) => set('setupCost', v)} hint="Planning examples only, not quotes. A typed amount replaces the selection." /></Field>
+          <Field label="One-time structure setup costs ($)" help="Year-1 legal and professional work: trusts drafted, private placement life insurance (PPLI) placed, limited liability companies (LLCs) formed, and custody opened. These are separate from annual costs."><input type="number" className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-num" value={inp.setupCost || ''} min={0} step={5000} onChange={(e) => set('setupCost', +e.target.value || 0)} /><Chips chips={[{ label: '$0 for now', value: 0 }, { label: '$50K', value: 50000 }, { label: '$75K', value: 75000 }, { label: '$125K', value: 125000 }]} value={inp.setupCost} onChange={(v) => set('setupCost', v)} hint="Planning examples only, not quotes. A typed amount replaces the selection." /></Field>
           <AnnualFeePlanner inp={inp} setInputs={p.setInputs} />
           <InsuranceChargePlanner inp={inp} r={r} setInputs={p.setInputs} />
         </div>
@@ -305,16 +305,16 @@ function PpliChoice({ inp, setInputs }: { inp: Inputs; setInputs: Props['setInpu
     <div className="hairline-card p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="font-display text-lg font-semibold">Life insurance with an investment wrapper (PPLI)</h3>
+          <h3 className="font-display text-lg font-semibold">Life insurance with an investment account (PPLI)</h3>
           <p className="mt-1 max-w-[72ch] text-sm leading-relaxed text-muted-foreground">
             <strong>Who is insured?</strong> Usually you. <strong>Who benefits?</strong> The beneficiaries you name, through the death benefit. It can also provide tax-advantaged investment growth when structured correctly. It does not insure the lottery principal, prevent lawsuits, or protect against market losses.
           </p>
         </div>
         <button type="button" onClick={() => setInputs((prev) => ({ ...prev, ppliEnabled: !enabled, ...(enabled ? { ppliFeeMode: 'none' as const, ppliFee: 0 } : {}) }))} className={`rounded-full px-4 py-2 text-sm font-medium cursor-pointer ${enabled ? 'bg-primary text-primary-foreground' : 'border border-input bg-card text-muted-foreground'}`}>
-          {enabled ? 'Included — remove it' : 'Not included — explore PPLI'}
+          {enabled ? 'Included — remove it' : 'Not included — explore private placement life insurance (PPLI)'}
         </button>
       </div>
-      {enabled && <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">The policy owner is often an irrevocable trust. Carrier charges, medical underwriting, premium limits, investor-control rules, and lapse risk all matter. Choose a charge scenario under Costs and assumptions.</p>}
+      {enabled && <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">The policy owner is often an irrevocable trust. Insurance company charges, medical underwriting, premium limits, investor-control rules, and lapse risk all matter. Choose a charge scenario under Costs and assumptions.</p>}
     </div>
   );
 }
@@ -332,11 +332,11 @@ type AdminMode = NonNullable<Inputs['adminFeeMode']>;
 const EMPTY_ADMIN_ITEMS: AdminItems = { trustee: 0, cpa: 0, legal: 0, entity: 0, reporting: 0 };
 const ADMIN_PRESETS: Record<'basic' | 'full' | 'complex', { label: string; items: AdminItems }> = {
   basic: { label: 'Basic domestic administration', items: { trustee: 8000, cpa: 4000, legal: 0, entity: 1500, reporting: 1500 } },
-  full: { label: 'Full domestic trust stack', items: { trustee: 12000, cpa: 6000, legal: 5000, entity: 2000, reporting: 0 } },
+  full: { label: 'Full domestic trust structure', items: { trustee: 12000, cpa: 6000, legal: 5000, entity: 2000, reporting: 0 } },
   complex: { label: 'Complex or multiple-entity administration', items: { trustee: 20000, cpa: 10000, legal: 10000, entity: 4000, reporting: 6000 } },
 };
 const ADMIN_LINES: Array<[keyof AdminItems, string]> = [
-  ['trustee', 'Trustee and trust administration'], ['cpa', 'CPA and annual tax preparation'], ['legal', 'Attorney, legal, and compliance'], ['entity', 'LLC and registered-agent costs'], ['reporting', 'Reporting, custody, and other administration'],
+  ['trustee', 'Trustee and trust administration'], ['cpa', 'Certified public accountant (CPA) and annual tax preparation'], ['legal', 'Attorney, legal, and compliance'], ['entity', 'LLC and registered-agent costs'], ['reporting', 'Reporting, custody, and other administration'],
 ];
 const adminTotal = (items: AdminItems) => ADMIN_LINES.reduce((sum, [key]) => sum + Math.max(0, items[key] || 0), 0);
 
@@ -372,7 +372,7 @@ export function AnnualFeePlanner({ inp, setInputs }: { inp: Inputs; setInputs: P
         <select className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-normal" value={mode} onChange={(e) => applyMode(e.target.value as AdminMode)}>
           <option value="none">Do not include annual administration costs — $0</option>
           <option value="basic">Basic domestic administration — $15,000/yr</option>
-          <option value="full">Full domestic trust stack — $25,000/yr</option>
+          <option value="full">Full domestic trust structure — $25,000/yr</option>
           <option value="complex">Complex or multiple entities — $50,000/yr</option>
           <option value="custom">Build my own itemized estimate</option>
         </select>
@@ -389,7 +389,7 @@ export function InsuranceChargePlanner({ inp, r, setInputs }: { inp: Inputs; r: 
     return (
       <div className="rounded-md border border-input p-4" data-testid="insurance-charge-planner">
         <h3 className="font-display text-lg font-semibold">Insurance policy charge</h3>
-        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">No life-insurance policy is selected, so there is no insured person, death benefit, policy allocation, or carrier charge in this plan.</p>
+        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">No life-insurance policy is selected, so there is no insured person, death benefit, policy allocation, or insurance company charge in this plan.</p>
       </div>
     );
   }
@@ -407,7 +407,7 @@ export function InsuranceChargePlanner({ inp, r, setInputs }: { inp: Inputs; r: 
   return (
     <div className="rounded-md border border-input p-4" data-testid="insurance-charge-planner">
       <h3 className="font-display text-lg font-semibold">Insurance policy charge</h3>
-      <p className="mt-1 text-sm leading-relaxed text-muted-foreground">This is the insurance company’s yearly policy charge. It is separate from trustee, attorney, CPA, and LLC costs. If you do not have a quote, choose a planning scenario or deliberately model $0.</p>
+      <p className="mt-1 text-sm leading-relaxed text-muted-foreground">This is the insurance company’s yearly policy charge. It is separate from trustee, attorney, certified public accountant (CPA), and limited liability company (LLC) costs. If you do not have a quote, choose a planning scenario or deliberately model $0.</p>
       <label className="mt-3 block text-sm font-medium">How should the model handle this charge?
         <select className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-normal" value={mode} onChange={(e) => applyMode(e.target.value as 'none' | 'rate' | 'fixed')}>
           <option value="none">Choose a charge scenario</option><option value="rate">Percentage of the policy each year</option><option value="fixed">Fixed dollar amount from my quote</option>
@@ -440,8 +440,8 @@ function ManualAlloc({ inputs, setInputs }: { inputs: Inputs; setInputs: Props['
         </div>
       ))}
       <p className="text-[15px] text-muted-foreground">Each slider stands on its own. Moving one does not change the other two.</p>
-      {sum > 100 && <Limit>These three add up to {sum}%. That is over 100%. The chart does not invent money. It fills the insurance box first, then bonds, then stocks, because that order pays the most tax-free income at the rates on this page: insurance 4.5%, bonds 4%, stocks 3.5%. The percents you set are not changed.</Limit>}
-      <Limit>Minimum: $5,000,000 in the insurance box.</Limit>
+      {sum > 100 && <Limit>These three add up to {sum}%. That is over 100%. The chart does not invent money. It allocates to insurance first, then bonds, then stocks, because that order produces the most modeled yearly cash at the rates on this page: insurance 4.5%, bonds 4%, stocks 3.5%. Your entered percentages stay unchanged.</Limit>}
+      <Limit>Model minimum: $5,000,000 allocated to the policy.</Limit>
     </div>
   );
 }
@@ -458,17 +458,17 @@ function SleeveCard({ inp, setInputs, amount }: { inp: Inputs; setInputs: Props[
       {spec ? (
         <>
           <label className="block text-[12.5px] text-muted-foreground">
-            Carve {Math.round(inp.sleevePct * 100)}% of the invested money from stocks ({fmtCompact(amount)}). Maximum {Math.round(SLEEVE_PCT_MAX * 100)}%.
+            Move {Math.round(inp.sleevePct * 100)}% of the invested money out of stocks ({fmtCompact(amount)}). Maximum {Math.round(SLEEVE_PCT_MAX * 100)}%.
             <input type="range" min={0} max={SLEEVE_PCT_MAX * 100} step={1} value={Math.round(inp.sleevePct * 100)}
               onChange={(e) => setInputs((p) => ({ ...p, sleevePct: (+e.target.value || 0) / 100 }))}
               className="mt-1 w-full" />
           </label>
           <p className="text-[12px] leading-snug text-muted-foreground">
-            Model rates, not forecasts. OZ 6% growth and no draw. QSBS 4% expected growth and no draw. Real estate 3% appreciation and 4% cash draw. The taxable baseline uses the same rates, so the gap stays a tax gap.
+            Model rates, not forecasts. Opportunity Zone (OZ) 6% growth and no withdrawal. Qualified small business stock (QSBS) 4% expected growth and no withdrawal. Real estate 3% appreciation and 4% cash withdrawal. The taxable starting point uses the same rates, so the difference stays a tax difference.
           </p>
         </>
       ) : (
-        <p className="text-[12.5px] leading-snug text-muted-foreground">Does not change the three-engine math.</p>
+        <p className="text-[12.5px] leading-snug text-muted-foreground">Does not change the investment calculations.</p>
       )}
     </div>
   );
@@ -538,8 +538,8 @@ function OutcomeStrip({ inp, r }: { inp: Inputs; r: StackResult }) {
   const items: Array<[string, string]> = [
     ['After tax', fmtCompact(r.net)],
     ['Invested now', fmtCompact(r.core)],
-    ['Safe yearly cash', fmtCompact(r.capacity)],
-    ['Your yearly draw', fmtCompact(r.plannedDrawY2 > 0 ? r.plannedDrawY2 : inp.spend)],
+    ['Estimated yearly cash', fmtCompact(r.capacity)],
+    ['Your yearly withdrawal', fmtCompact(r.plannedDrawY2 > 0 ? r.plannedDrawY2 : inp.spend)],
     [`Left at year ${HORIZON}`, fmtCompact(r.stackEnd)],
     ['First shortfall', r.depletedYear ? `Year ${r.depletedYear}` : 'None'],
   ];
@@ -589,10 +589,10 @@ function ScenarioCompare(p: Props & { scenarioResults: ReturnType<typeof useScen
               <tbody className="font-num text-[14px]">
                 {([
                   ['Net after-tax pool', (s: ScenarioSlot) => fmtCompact(s.result.net)],
-                  ['Investable core', (s: ScenarioSlot) => fmtCompact(s.result.core)],
+                  ['Invested amount', (s: ScenarioSlot) => fmtCompact(s.result.core)],
                   ['Allocation A/B/C', (s: ScenarioSlot) => s.result.alloc],
-                  ['Safe to take /yr', (s: ScenarioSlot) => fmtCompact(s.result.capacity)],
-                  [`Net worth @ ${HORIZON} yrs`, (s: ScenarioSlot) => fmtCompact(s.result.stackEnd)],
+                  ['Yearly cash estimate', (s: ScenarioSlot) => fmtCompact(s.result.capacity)],
+                  [`Balance at year ${HORIZON}`, (s: ScenarioSlot) => fmtCompact(s.result.stackEnd)],
                   ['Edge over taxable', (s: ScenarioSlot) => fmtCompact(s.result.advantage)],
                 ] as const).map(([label, fn]) => (
                   <tr key={label} className="border-t border-border/60">
@@ -607,11 +607,11 @@ function ScenarioCompare(p: Props & { scenarioResults: ReturnType<typeof useScen
           </div>
           <div className="mt-6 grid gap-6 lg:grid-cols-2">
             <div>
-              <h4 className="font-display text-base font-semibold">{HORIZON}-year race</h4>
+              <h4 className="font-display text-base font-semibold">{HORIZON}-year comparison</h4>
               <ScenarioLines scenarios={p.scenarioResults} />
             </div>
             <div>
-              <h4 className="font-display text-base font-semibold">Headline metrics</h4>
+              <h4 className="font-display text-base font-semibold">Key metrics</h4>
               <ScenarioBars scenarios={p.scenarioResults} />
             </div>
           </div>

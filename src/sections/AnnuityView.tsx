@@ -30,7 +30,7 @@ export default function AnnuityView({ defaultState, filing, onNext, onUseCash }:
     <div className="mx-auto max-w-5xl space-y-8">
       <SectionTitle
         num="04"
-        title={<>Annuity or <span className="sig-italic">lump sum?</span></>}
+        title={<>Annuity or <span className="sig-italic">lump sum</span></>}
         blurb="This is a comparison only. The cash amount is what you use. Add the annuity total if you want to see it next to 30 years of checks."
       />
 
@@ -83,14 +83,14 @@ export default function AnnuityView({ defaultState, filing, onNext, onUseCash }:
             <p className="mt-2 max-w-[70ch] text-[14px] leading-relaxed text-muted-foreground">
               {!hasCash && 'This is the cash option, before tax. It is not the advertised jackpot.'}
               {hasCash && !hasAnnuity && 'Add the annuity total if you want this compared with 30 years of checks. You do not need a percentage.'}
-              {canCompare && lumpWins && 'Invested, the cash you take now finishes ahead of the checks — and you keep control of the money.'}
-              {canCompare && !lumpWins && 'The rising checks finish ahead of the cash at this earnings guess. The cash still gives you control.'}
+              {canCompare && lumpWins && 'Invested, the cash you take now ends up larger than the checks — and you keep control of the money.'}
+              {canCompare && !lumpWins && 'The rising checks end up larger than the cash at this earnings guess. The cash still gives you control.'}
             </p>
           </div>
 
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Stat label="Lump: cash option" tip="The check you could take now, before tax. Not the advertised jackpot." more="trade" value={fmtCompact(r.lumpGross)} sub={`${fmtCompact(r.lumpTaxes)} total tax`} />
-            <Stat label="Lump: net invested" tip="What is left after tax if you take the cash. This is what would go into the plan." more="trade" value={fmtCompact(r.lumpNet)} sub="day one, into the stack" tone="good" />
+            <Stat label="Lump: net invested" tip="What is left after tax if you take the cash. This is what would go into the plan." more="trade" value={fmtCompact(r.lumpNet)} sub="day one, into the plan" tone="good" />
             <Stat label="Annuity: first check" tip="The first of the 30 annual checks. Each one is larger than the last." more="trade" value={fmtCompact(r.firstPayment)} sub={`rising ${pct(a.escalator, 0)}/yr for ${a.years} yrs`} />
             <Stat label="Annuity: total tax" tip="Tax on every annuity check added up, in today’s brackets. Later checks can be taxed more." more="assumptions" value={fmtCompact(r.annuityTaxes)} sub={`on ${fmtCompact(r.totalPayments)} paid · 2026 brackets`} />
           </div>
@@ -138,24 +138,24 @@ export default function AnnuityView({ defaultState, filing, onNext, onUseCash }:
           <div className="hairline-card p-5">
             <h4 className="font-display font-semibold">If someone offers to buy your annuity payments</h4>
             <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
-              Structured-settlement buyers will offer cash now for your future checks — at a discount. It is only worth considering if you need liquidity urgently, the discount is small, and you trust the payer's credit. Usually the better move is keeping the checks and using the trust stack for tax-free income instead.
+              Structured-settlement buyers will offer cash now for your future checks — at a discount. It is only worth considering if you need liquidity urgently, the discount is small, and you trust the payer's credit. Usually the better move is keeping the checks and using the trust plan for tax-free income instead.
             </p>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             <div className="hairline-card p-5">
               <h4 className="font-display font-semibold stat-good">Lump sum — the case for</h4>
               <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[14px] text-muted-foreground">
-                <li>Funds the entire 4-entity stack immediately — PPLI, munis, equities, the LLC</li>
-                <li>One tax event, then the engines shield everything after</li>
-                <li>Step-up in basis at death. The annuity's remaining payments continue to your estate — the real issue is estate-tax liquidity on their present value, not forfeiture.</li>
+                <li>Funds the entire four-entity plan immediately — private placement life insurance (PPLI), municipal bonds, stocks, and the limited liability company (LLC)</li>
+                <li>One tax event on the lump sum; future taxes depend on the investments and structure</li>
+                <li>Step-up in basis at death. The annuity's remaining payments continue to your estate — the real issue is estate-tax liquidity on their present value, not losing the payments.</li>
                 <li>Protection against a state changing the rules later</li>
               </ul>
             </div>
             <div className="hairline-card p-5">
               <h4 className="font-display font-semibold stat-warm">Annuity — the case for</h4>
               <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[14px] text-muted-foreground">
-                <li>30 years of rising checks is a built-in guardrail against overspending</li>
-                <li>The full advertised amount actually gets paid — no cash-option haircut</li>
+                <li>30 years of rising checks limits how much you can overspend</li>
+                <li>The full advertised amount actually gets paid — no cash-option reduction</li>
                 <li>Each year's tax bill is smaller and partially offset by lower brackets</li>
                 <li>Mistakes in year one don't touch years two through thirty</li>
               </ul>

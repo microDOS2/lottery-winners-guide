@@ -106,9 +106,9 @@ const NAV: Array<{ id: View; label: string; icon: typeof Landmark }> = [
 const NAV_TIP: Record<View, string> = {
   annuity: 'Compare the cash you could take now with 30 years of checks.',
   goals: 'Type the cash, answer the questions, and get five plans with the reason for each.',
-  compare: 'Every saved setup, side by side: yearly cash, fees, and the 25-year pile.',
+  compare: 'Every saved setup, side by side: yearly cash, fees, and the 30-year total.',
   entities: 'Multiple LLCs, foreign trusts, and second passports — with honest tax notes.',
-  plan: 'A printable, plain-English summary of your plan to hand to an attorney or CPA.',
+  plan: 'A printable, plain-English summary of your plan to hand to an attorney or certified public accountant (CPA).',
   analysis: 'Which assumptions your plan depends on most, and how often it survives a bad market.',
   legacy: 'Estate tax at death, annual-exclusion gifting, and charitable bunching.',
   calc: 'State, prize, and what you want to spend. The numbers on the right use the middle rates.',
@@ -476,9 +476,9 @@ export default function Home() {
         <div className="mx-auto max-w-7xl px-4 py-6 md:px-6">
           <p className="max-w-[90ch] text-sm leading-relaxed text-muted-foreground">
             This is a mathematical planning model for personal education — not tax, legal, financial, or insurance advice.
-            Trust structures, PPLI eligibility, residency rules, and Opportunity Zone / QSBS requirements are fact-specific
+            Trust structures, private placement life insurance (PPLI) eligibility, residency rules, and Opportunity Zone / qualified small business stock (QSBS) requirements are fact-specific
             and change with legislation. Figures use approximate 2026 federal and state rates. Consult licensed attorneys,
-            CPAs, and fiduciaries before acting on anything here.
+            certified public accountants (CPAs), and fiduciaries before acting on anything here.
           </p>
           <p className="mt-2 font-mono text-[13.5px] uppercase tracking-wider text-muted-foreground/70">
             Rates last verified: November 2026 · For personal use · v1.0
@@ -497,14 +497,14 @@ export default function Home() {
         <div className="hairline-card max-h-[90dvh] max-w-lg overflow-y-auto p-8 shadow-xl" role="dialog" aria-modal="true" aria-label="Welcome" onClick={(e) => e.stopPropagation()}>
           <div className="eyebrow"><span className="eyebrow-num">Welcome</span></div>
           <h2 className="mt-3 font-display text-3xl font-semibold text-balance">
-            Can your lottery money <span className="sig-italic">pay for your life</span> — without running out?
+            Plan how your lottery money <span className="sig-italic">pays for your life</span> — without running out.
           </h2>
           <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
             That's the one question this site answers. No accounts, nothing uploaded — everything runs in your browser.
           </p>
           <ol className="mt-4 list-decimal space-y-2 pl-5 text-[15px] leading-relaxed text-muted-foreground">
             <li>Type your cash and answer a few plain questions.</li>
-            <li>See what the money can safely pay each year, and for how long.</li>
+            <li>See an estimate of what the money can pay each year, and how long it can last.</li>
             <li>Save setups and compare them. Your choices shape which one fits best.</li>
           </ol>
           <div className="mt-6 flex flex-col gap-2 sm:flex-row">
