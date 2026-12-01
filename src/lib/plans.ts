@@ -24,23 +24,23 @@ export function explainMix(answers: Record<string, number>, inputs: Inputs): { c
   const rationale: string[] = [];
   const add = (id: string, why: string) => { if (!chosen.includes(id)) { chosen.push(id); rationale.push(why); } };
 
-  // The base stack is always present: bonds + stocks. Insurance joins when it qualifies.
-  add('engine-a', 'The muni ladder is your reliable tax-free floor — it belongs in every mix.');
-  add('engine-c', 'Direct-indexed stocks are your growth engine — also in every mix.');
+  // Bonds and stocks form the base allocation. Insurance is added only when it fits the model.
+  add('engine-a', 'Municipal bonds provide interest that is generally free from federal income tax.');
+  add('engine-c', 'Directly owned stocks provide long-term growth. Losses can be used to offset gains where tax rules allow.');
   if (inputs.amount >= 5_000_000) {
-    add('engine-b', 'Your pool clears the $5M insurance minimum, so the PPLI wrapper is available to you.');
+    add('engine-b', 'Your invested amount meets this model’s $5 million policy-allocation threshold, so Private Placement Life Insurance (PPLI) can be explored.');
   }
 
-  if (answers.live === 2) add('pr-act60', 'You said you could actually live in Puerto Rico — Act 60 is in your mix.');
-  else if (answers.live === 1) rationale.push('You are open to a 0% income-tax state. That is a residency setting, not a strategy card.');
-  if (answers.worry === 1) add('real-estate', 'You worry about being found. The anonymous LLC keeps your name off property and titles.');
-  if (answers.threats === 0 || answers.threats === 1) rationale.push('You want assets harder to take. The DAPT and the insurance trust are already in the base stack; umbrella insurance is the cheap add-on.');
-  if (answers.business === 1) add('qsbs', 'You plan a business. QSBS startup stock can exclude up to $15M of gain after 5 years.');
-  if (answers.reinvest === 1) add('oz', 'You want the surplus working somewhere sheltered — Opportunity Zone funds defer gains and erase 10-year appreciation.');
-  if (answers.give === 1 || answers.give === 2 || answers.give === 4) add('charitable', 'You plan to give. A DAF or a charitable remainder trust does it tax-efficiently.');
-  if (answers.estate === 0) add('legacy', 'Your estate clears the $15M exclusion. The dynasty-trust layer becomes the priority.');
-  if (answers.foreign === 0) add('foreign-trust', 'You asked about offshore trusts. Read the reality check: protection yes, tax savings no.');
-  if (answers.renounce === 1) add('expatriation', 'You would consider renouncing. That is the exit-tax module — a life decision, not a tax play.');
+  if (answers.live === 2) add('pr-act60', 'You said you could actually live in Puerto Rico, so Act 60 is included as an option.');
+  else if (answers.live === 1) rationale.push('You are open to a state with no income tax. That changes residency settings, not a strategy card.');
+  if (answers.worry === 1) add('real-estate', 'You worry about being found. An LLC can keep your name off property and title records.');
+  if (answers.threats === 0 || answers.threats === 1) rationale.push('You want assets that are harder to reach. The asset-protection trust and life-insurance trust are included; umbrella liability coverage is a separate, usually inexpensive add-on.');
+  if (answers.business === 1) add('qsbs', 'You plan a business. Qualified Small Business Stock (QSBS) can exclude up to $15 million of gain after five years if all requirements are met.');
+  if (answers.reinvest === 1) add('oz', 'You want surplus money invested with potential tax benefits. Opportunity Zone funds can defer eligible gains and may exclude appreciation after ten years.');
+  if (answers.give === 1 || answers.give === 2 || answers.give === 4) add('charitable', 'You plan to give. A donor-advised fund or charitable remainder trust can organize gifts and possible tax benefits.');
+  if (answers.estate === 0) add('legacy', 'Your estate is above the $15 million exclusion in this model. A dynasty-trust conversation becomes more important.');
+  if (answers.foreign === 0) add('foreign-trust', 'You asked about offshore trusts. Read the reality check: they may help with protection, but they do not eliminate US taxes.');
+  if (answers.renounce === 1) add('expatriation', 'You would consider renouncing US citizenship. That raises exit-tax and life-planning questions, not just tax savings.');
   return { chosen, rationale };
 }
 
@@ -71,15 +71,15 @@ export function consequencesFor(answers: Record<string, number>): string[] {
     lines.push('The dial is set to maximum growth.');
   }
 
-  if (answers.spendpattern === 0) lines.push('Your draw is flat every year (no inflation growth).');
-  else if (answers.spendpattern === 1) lines.push('Your draw grows with inflation.');
+  if (answers.spendpattern === 0) lines.push('Your yearly withdrawal stays the same dollar amount each year.');
+  else if (answers.spendpattern === 1) lines.push('Your yearly withdrawal increases with inflation.');
 
   if (answers.threats === 0) lines.push('Protection is prioritized (DAPT + umbrella note).');
   if (answers.foreign === 0) lines.push('The foreign-trust reality check is flagged.');
-  if (answers.business === 1) lines.push('QSBS startup stock is suggested.');
+  if (answers.business === 1) lines.push('Qualified small business stock (QSBS) is suggested.');
   if (answers.reinvest === 1) lines.push('Opportunity Zone funds are suggested.');
   if (answers.estate === 0) lines.push('The dynasty-trust layer is suggested.');
-  if (answers.later === 1) lines.push('A later-years higher draw replaces the first amount from year 11.');
+  if (answers.later === 1) lines.push('A higher withdrawal in the later years replaces the first amount from year 11.');
 
   return lines;
 }
@@ -94,12 +94,12 @@ function outcomeLines(inputs: Inputs, result: StackResult, answers: Record<strin
   const covers = result.capacity >= inputs.spend && inputs.spend > 0;
   const y10 = year10(result);
   const lasts = result.depletedYear
-    ? `The yearly amount lasts about ${Math.max(0, result.depletedYear - 1)} years. In year ${result.depletedYear} the pile is gone on these assumptions.`
+    ? `The yearly amount lasts about ${Math.max(0, result.depletedYear - 1)} years. In year ${result.depletedYear} the money is used up on these assumptions.`
     : `The yearly amount lasts at least ${HORIZON} years on these assumptions. That is as far as this page looks. It is not a promise you will live that long.`;
   const yEnd = result.projection[HORIZON - 1]?.end ?? result.stackEnd;
   const lines = [
     lasts,
-    `In ${HORIZON} years, about ${fmtCompact(yEnd)} would still be there. That pile is a comparison, not the finish line.`,
+    `In ${HORIZON} years, about ${fmtCompact(yEnd)} would still be there. That ending balance is a comparison, not the finish line.`,
     covers
       ? `The money can pay the ${fmtCompact(inputs.spend)} a year you want without running out on these assumptions.`
       : inputs.spend > 0
@@ -114,9 +114,9 @@ function outcomeLines(inputs: Inputs, result: StackResult, answers: Record<strin
   if (result.housePaid > 0) lines.push(`${fmtCompact(result.housePaid)} for a home is not invested.`);
   if (result.venturePaid > 0) lines.push(`${fmtCompact(result.venturePaid)} for a business, a rental, or something else is not invested.`);
   if (answers.live === 2) {
-    lines.push('Puerto Rico changes later investment gains only if you live there more than half the year. It does not change the tax on the lottery check.');
+    lines.push('Puerto Rico changes later investment gains only if you live there more than half the year. It does not change the tax on the lottery prize.');
   } else if (answers.live === 1) {
-    lines.push(`A move changes tax on future investment income only. The lottery check is still taxed in ${stateByCode(inputs.state).name}.`);
+    lines.push(`A move changes tax on future investment income only. The lottery prize is still taxed in ${stateByCode(inputs.state).name}.`);
   } else if (answers.live === 3) {
     lines.push('Living in another country does not end US tax. US tax continues until you give up US citizenship.');
   }
@@ -124,7 +124,7 @@ function outcomeLines(inputs: Inputs, result: StackResult, answers: Record<strin
     lines.push('Giving up US citizenship ends US tax on money from anywhere. It has its own tax, the exit tax, on the gain in your assets as if you sold them. You may not be able to live in the US again. Type what the assets would sell for and what you paid, on the calculator, to see the tax.');
   }
   if (answers.reinvest === 1) {
-    lines.push('For the venture dollars: if it is a C-corporation, startup stock can exclude up to $15M of gain after 5 years (QSBS). That is the one reinvestment that can beat the stack.');
+    lines.push('For business investments: if the company is a C-corporation, eligible startup stock can exclude up to $15 million of gain after five years (QSBS). That is one reinvestment that can outperform the base plan.');
   }
   if (answers.threats === 0 || answers.threats === 1) {
     lines.push('Umbrella liability insurance pays when you are sued. Trusts make assets harder to take. You usually want both, and the insurance is the cheaper first step.');
@@ -139,7 +139,7 @@ function outcomeLines(inputs: Inputs, result: StackResult, answers: Record<strin
     lines.push('A donor-advised fund turns the big tax year into a big deduction and lets you grant the money out over time. A charitable remainder trust is the other option: it sells appreciated assets tax-free and pays you income for life.');
   }
   if (answers.spendpattern === 0) {
-    lines.push('The draw is flat: the same dollars every year. Buying power slowly shrinks with inflation; more stays compounding.');
+    lines.push('The withdrawal stays flat: the same dollar amount every year. Buying power slowly shrinks with inflation; more stays compounding.');
   }
   if (answers.worry === 1) {
     lines.push('A trust can keep a name off a house, a car, or a court paper. It does not hide the money from the tax office.');
@@ -174,7 +174,7 @@ export function buildBestPlans(answers: Record<string, number>, inputs: Inputs, 
   const preface = [
     answers.claim === 1
       ? `The ${fmtCompact(inputs.amount)} you typed is money already after tax.`
-      : `The ${fmtCompact(inputs.amount)} you typed is the lottery check before tax. Federal and ${here.name} tax come off first.`,
+      : `The ${fmtCompact(inputs.amount)} you typed is the lottery prize before tax. Federal and ${here.name} tax come off first.`,
   ];
   void QUIZ;
   return {

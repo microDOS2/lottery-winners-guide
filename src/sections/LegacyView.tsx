@@ -60,7 +60,7 @@ export default function LegacyView({ inputs, asm }: Props) {
           <Explainer text="The federal estate tax takes 40 cents of every dollar above the exclusion ($15M per person in 2026, $30M for a married couple filing jointly). This uses the plan's own projection — no extra assumptions." />
         </div>
         <div className="mt-4">
-          <Field label="Death year" help="Slide to any year in the 30-year plan. The estate shown is your projected stack value at the end of that year.">
+          <Field label="Death year" help="Slide to any year in the 30-year plan. The estate shown is your projected plan value at the end of that year.">
             <div className="flex items-center gap-4">
               <input
                 type="range"
@@ -82,7 +82,7 @@ export default function LegacyView({ inputs, asm }: Props) {
         </p>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <Stat label="Projected estate" value={fmtCompact(estate.estate)} sub={`Stack value at the end of year ${deathYear}`} />
+          <Stat label="Projected estate" value={fmtCompact(estate.estate)} sub={`Plan value at the end of year ${deathYear}`} />
           <Stat label="Federal exclusion" value={fmtCompact(estate.exclusion)} sub={inputs.filing === 'mfj' ? 'Married filing jointly, 2026' : 'Single, 2026'} />
           <Stat
             label="Federal estate tax"
@@ -108,7 +108,7 @@ export default function LegacyView({ inputs, asm }: Props) {
           <Explainer text="Each year you can give $19K per person to as many people as you like — no gift tax, no paperwork against your lifetime exclusion. Given to an irrevocable dynasty trust, that money (and all its growth) leaves your taxable estate for good." />
         </div>
         <div className="mt-4">
-          <Field label="How many people receive gifts?" help="Children, grandchildren, anyone — the $19K annual exclusion is per recipient, per year.">
+          <Field label="Number of gift recipients" help="Children, grandchildren, anyone — the $19K annual exclusion is per recipient, per year.">
             <Chips
               chips={[
                 { label: '2 people', value: 2 },
@@ -138,7 +138,7 @@ export default function LegacyView({ inputs, asm }: Props) {
         </div>
 
         <p className="mt-4 rounded-md border border-input bg-card px-3 py-2.5 text-[15px] font-medium leading-snug">
-          Gifting early beats gifting late because the growth is the prize: a gift made in year 1 spends 25 years
+          Gifting early beats gifting late because the growth matters most: a gift made in year 1 spends 25 years
           compounding outside your estate, and every dollar of that growth escapes the 40% estate tax — the same
           gift made in year 20 barely gets started.
         </p>
@@ -148,7 +148,7 @@ export default function LegacyView({ inputs, asm }: Props) {
       <div className="hairline-card p-5">
         <div className="flex items-center gap-1.5">
           <h3 className="font-display text-lg font-semibold">Charitable bunching in the win year</h3>
-          <Explainer text="The year you claim the jackpot you sit in the top 37% bracket, so deductions are worth the most then. Bunching several years of giving into one big gift (often through a donor-advised fund) captures that rate. Cash gifts are deductible up to 60% of AGI; appreciated assets up to 30%. Anything over the limit carries forward 5 years." />
+          <Explainer text="The year you claim the jackpot you sit in the top 37% bracket, so deductions are worth the most then. Bunching several years of giving into one big gift (often through a donor-advised fund) captures that rate. Cash gifts are deductible up to 60% of adjusted gross income (AGI); appreciated assets up to 30%. Anything over the limit carries forward 5 years." />
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <GuidedNumber
@@ -164,7 +164,7 @@ export default function LegacyView({ inputs, asm }: Props) {
             ]}
             hint="A single large gift — for example into a donor-advised fund you grant from over time."
           />
-          <Field label="What are you giving?" help="Cash can be deducted up to 60% of AGI. Appreciated assets (stock, property) are capped at 30% — but you also skip the capital gains tax on them.">
+          <Field label="Type of gift" help="Cash can be deducted up to 60% of adjusted gross income (AGI). Appreciated assets (stock, property) are capped at 30% — but you also skip the capital gains tax on them.">
             <div className="flex gap-1.5">
               {(['cash', 'appreciated'] as GiftAssetType[]).map((t) => (
                 <button
@@ -175,7 +175,7 @@ export default function LegacyView({ inputs, asm }: Props) {
                     assetType === t ? 'border-primary bg-accent text-accent-foreground' : 'border-input text-muted-foreground hover:border-primary/50'
                   }`}
                 >
-                  {t === 'cash' ? 'Cash (60% of AGI)' : 'Appreciated assets (30%)'}
+                  {t === 'cash' ? 'Cash (60% of adjusted gross income)' : 'Appreciated assets (30%)'}
                 </button>
               ))}
             </div>
@@ -193,7 +193,7 @@ export default function LegacyView({ inputs, asm }: Props) {
           <Stat
             label="Deductible this year"
             value={fmtCompact(bunch.deductibleNow)}
-            sub={`${pct(bunch.limitPct, 0)} of AGI (${fmtCompact(bunch.agi)}) = ${fmtCompact(bunch.limit)} limit`}
+            sub={`${pct(bunch.limitPct, 0)} of adjusted gross income ({fmtCompact(bunch.agi)}) = ${fmtCompact(bunch.limit)} limit`}
           />
           <Stat label="Federal tax saved" value={fmtCompact(bunch.savedNow)} tone="good" sub={`At the ${pct(TOP_MARGINAL_RATE, 0)} top bracket`} />
           <Stat
