@@ -47,7 +47,7 @@ export const QUIZ: QuizQuestion[] = [
     text: 'When you think about this money late at night, what\'s the first worry that pops up?',
     why: 'Your answer tells the result what to double-check first.',
     options: [
-      { label: 'Running out of money', note: 'The result double-checks that your yearly amount can actually be paid without the pile running dry.', weights: { income: 1 } },
+      { label: 'Running out of money', note: 'The result checks whether your yearly withdrawals can be paid without using up your original investment.', weights: { income: 1 } },
       { label: 'People finding out I won', note: 'Keeping your name off the house, the car, and your accounts makes you much harder to find — and the result walks you through it.', weights: { protection: 1 } },
       { label: 'A giant tax bill', note: 'The tax on the check is set by the amount and the state you live in when you get it — moving later doesn\'t change it.', weights: {} },
       { label: 'A big health or care cost', note: 'Make sure the yearly amount you type includes it, so the plan covers care as well as the fun stuff.', weights: {} },
@@ -60,7 +60,7 @@ export const QUIZ: QuizQuestion[] = [
     text: 'Where do you picture yourself living most of the time?',
     why: 'The place you actually live sets the tax on your future income, so it changes the numbers.',
     options: [
-      { label: 'Right where I am now', note: 'Your state taxes keep working the way they do today. The lottery check itself is taxed here no matter what.', weights: { mobility: 0 } },
+      { label: 'Right where I am now', note: 'Your state taxes keep working the way they do today. The lottery prize itself is taxed here no matter what.', weights: { mobility: 0 } },
       { label: 'A different US state', note: 'Moving to a no-income-tax state lowers the tax on money you earn after the move.', weights: { mobility: 0.5 } },
       { label: 'Puerto Rico — and I\'d really be there most of the year', note: 'It only counts if you actually live there more than half the year. Then later investment gains get the Puerto Rico treatment.', weights: { mobility: 1 } },
       { label: 'Another country', note: 'US tax follows you abroad. It only ends if you give up US citizenship.', weights: { mobility: 0.7 } },
@@ -92,13 +92,13 @@ export const QUIZ: QuizQuestion[] = [
   {
     id: 'give', group: 'middle',
     text: 'Any plans to give some of this away?',
-    why: 'Gifts come straight off the pile that pays for your life, and gifts to people and to charity are taxed differently.',
+    why: 'Gifts reduce the money available to support your life. Gifts to people and to charity are taxed differently.',
     options: [
       { label: 'No, not really', note: 'Nothing is given away.', weights: {} },
-      { label: 'Yes — to family or friends', note: 'Type the amount. It comes off your pile, and it can count against your estate tax exclusion.', weights: { legacy: 0.5 } },
-      { label: 'Yes — to charity', note: 'Type the amount. It comes off your pile, and it can cut your income tax in the year you give it.', weights: { legacy: 0.3 } },
+      { label: 'Yes — to family or friends', note: 'Enter the amount. It reduces your investment balance and can use part of your estate-tax exclusion.', weights: { legacy: 0.5 } },
+      { label: 'Yes — to charity', note: 'Enter the amount. It reduces your investment balance and may reduce income tax in the year you give it.', weights: { legacy: 0.3 } },
       { label: 'I haven\'t decided yet', note: 'Nothing is given away until you type an amount.', weights: {} },
-      { label: 'Yes — some to people, some to charity', note: 'Both come off your pile. Type the amounts; each kind of gift gets its own tax treatment.', weights: { legacy: 0.5 } },
+      { label: 'Yes — some to people, some to charity', note: 'Both reduce your investment balance. Enter the amounts; each kind of gift gets its own tax treatment.', weights: { legacy: 0.5 } },
     ],
   },
   {
@@ -173,7 +173,7 @@ export const QUIZ: QuizQuestion[] = [
     text: 'Who\'s in your corner on this?',
     why: 'A check this size is too big to handle alone, so this just checks whether hiring help is your next step.',
     options: [
-      { label: 'Honestly? Nobody yet', note: 'The usual first three hires: a tax attorney, a CPA, and a fee-only advisor. In that order.', weights: {} },
+      { label: 'Honestly? Nobody yet', note: 'The usual first three hires: a tax attorney, a certified public accountant (CPA), and a fee-only advisor. In that order.', weights: {} },
       { label: 'Friends and family have my back', note: 'That support matters. The tax and trust paperwork, though, still needs licensed pros.', weights: {} },
       { label: 'I already have professionals I trust', note: 'Great — show them the result. The assumptions are editable, so they can argue with the rates.', weights: {} },
       { label: 'Mostly people pitching me "opportunities"', note: 'A pitch is not advice. The three hires above work for you, not for a commission.', weights: {} },
@@ -193,7 +193,7 @@ export const QUIZ: QuizQuestion[] = [
   {
     id: 'risk', group: 'middle',
     text: 'The market drops 30%. What do you actually do?',
-    why: 'How you react on a bad day decides how much of the money can safely stay in stocks.',
+    why: 'Your reaction to a bad market helps decide how much of the plan should remain invested in stocks.',
     options: [
       { label: 'Sell everything before it gets worse', note: 'That is how fortunes stall out. If this sounds like you, more of the money should sit in steadier things from the start.', weights: { income: 0.8, protection: 0.3 } },
       { label: 'Worry a lot, but ride it out', note: 'That is most people. A middle split is built exactly for this.', weights: {} },
@@ -217,7 +217,7 @@ export const QUIZ: QuizQuestion[] = [
     text: 'If you take out more than you spend in a year, what should happen to the rest?',
     why: 'Leftover cash that just sits around earns little and gets taxed, so it helps to know where you would want it to go.',
     options: [
-      { label: 'Put it back to work in the plan', note: 'The safest habit: extra goes back into your investments and keeps compounding.', weights: { growth: 0.5 } },
+      { label: 'Put it back into your investments so it has the chance to keep growing.', note: 'Extra cash goes back into your investments so it has the chance to keep growing.', weights: { growth: 0.5 } },
       { label: 'Use it for a business idea', note: 'Worth doing on purpose, not by accident. A business set up the right way gets its own tax breaks.', weights: {} },
       { label: 'Hold onto it as cash for a while', note: 'Fine for a stretch — just park it somewhere that pays interest, not a checking account.', weights: { simplicity: 0.5 } },
       { label: 'Depends on the year, honestly', note: 'Totally fair. We will treat the plan as the default home and you can detour when you feel like it.', weights: { growth: 0.3 } },
@@ -226,7 +226,7 @@ export const QUIZ: QuizQuestion[] = [
   {
     id: 'business', group: 'middle',
     text: 'Planning to start or buy a business?',
-    why: 'A business can be the best or worst use of this money, so it gets its own line in the plan instead of hiding in the pile.',
+    why: 'A business can be a great investment or a costly mistake, so it gets its own line in the plan instead of being hidden in the total.',
     options: [
       { label: 'No, not interested', note: 'Nothing gets set aside, and all of the money stays in the main plan.', weights: {} },
       { label: 'Yes, or at least thinking about it', note: 'We will give it its own box so it never quietly eats the rest of the plan.', weights: {} },

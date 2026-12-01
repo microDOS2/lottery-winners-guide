@@ -12,10 +12,10 @@ interface Props {
 }
 
 const MUST: Record<string, string> = {
-  'engine-a': 'Does not change the tax on the lottery check.',
-  'engine-b': 'Minimum: $5,000,000 in the insurance box. Under that, the number stays. It is not erased. The bond box and the stock box are not changed. This does not change the prize tax.',
-  'engine-c': 'Does not change the tax on the lottery check.',
-  leverage: 'The pile is not sold. You still owe the loan. Does not change the prize tax.',
+  'engine-a': 'Does not change the tax on the lottery prize.',
+  'engine-b': 'Model minimum: $5,000,000 allocated to the policy. A lower entered amount stays visible and is not erased; the bond and stock amounts are not changed. This does not change the prize tax.',
+  'engine-c': 'Does not change the tax on the lottery prize.',
+  leverage: 'The investments are not sold. You still owe the loan. This does not change the prize tax.',
   oz: 'The gain has to go in within 180 days. The new gain is excluded only after 10 years. Does not change the prize tax.',
   qsbs: '50% excluded after 3 years, 75% after 4, 100% after 5. Stops at $15,000,000 per company, or 10 times what you paid if that is higher. Does not change the prize tax.',
   legacy: 'Estate tax here uses $15,000,000 per person, then 40%. The trust does not move money until a lawyer drafts it and you give the money away.',
@@ -28,18 +28,18 @@ const MUST: Record<string, string> = {
 
 /** One plain sentence: what flipping the toggle actually does. */
 const ON_DOES: Record<string, string> = {
-  'engine-a': 'On = shifts your mix toward steady, tax-free bond interest.',
-  'engine-b': 'On = includes life insurance on a person, with an investment wrapper and a disclosed carrier-charge scenario.',
+  'engine-a': 'On = shifts your mix toward municipal bonds with generally federally tax-free interest.',
+  'engine-b': 'On = includes life insurance on a person, with an investment account and a disclosed insurance-charge scenario.',
   'engine-c': 'On = shifts your mix toward stocks that can harvest losses to offset gains.',
   leverage: 'On = adds a loan against your stocks — cash you can spend without selling. You still owe the loan.',
   oz: 'On = moves the dollars you type out of your stocks and into a zone fund, locked for ten years.',
   qsbs: 'On = moves the dollars you type into startup stock. A real startup can go to zero.',
-  legacy: 'On = shows the estate-tax size on your projected pile. It moves no money.',
-  charitable: 'On = gives away the dollars you type. The pile drops by the gift.',
+  legacy: 'On = shows the estimated estate tax on your projected balance. It moves no money.',
+  charitable: 'On = gives away the dollars you type. The balance drops by the gift.',
   'pr-act60': 'On = reruns your later investment gains under Puerto Rico rules. The prize tax does not change.',
   'real-estate': 'On = moves the dollars you type into a rental building inside an LLC.',
   'foreign-trust': 'On = adds the protection note to your combination. It changes no tax number here.',
-  expatriation: 'On = calculates the exit tax from the two numbers you type. Your yearly cash and your pile do not change.',
+  expatriation: 'On = calculates the exit tax from the two numbers you type. Your yearly cash and your balance do not change.',
 };
 
 /** Short plain-English "works when / skip when" per card (summary of qualifies/watchOut + the money minimums). */
@@ -47,7 +47,7 @@ const WORKS_WHEN: Record<string, string> = {
   'engine-a': 'any amount — each bond lot is about $5,000, so almost any prize can start a ladder.',
   'engine-b': `you have at least ${fmt(PPLI_QP_MIN)} to put in the policy. Under that, fees usually eat the benefit.`,
   'engine-c': 'you have roughly $500K or more in stocks. Bigger accounts harvest more losses.',
-  leverage: 'you have a large stock pile and keep the loan under about 30% of it.',
+  leverage: 'you have a large stock portfolio and keep the loan under about 30% of it.',
   oz: 'you have investment gains to roll in within 180 days, and you can lock the money away for 10 years.',
   qsbs: 'it is a new US C-corporation in an eligible business and you can hold the stock 5 years.',
   legacy: `the estate will top ${fmt(ESTATE_EXEMPTION)} per person. Under that, the exclusion already covers you.`,
@@ -58,7 +58,7 @@ const WORKS_WHEN: Record<string, string> = {
   expatriation: 'you truly want a new home country, not just a lower tax bill.',
   wing: 'you live in a high-tax state and will not move, but want to shield future gains.',
   hiring: 'you are assembling your team and want to verify who is real.',
-  'ppli-depth': 'you are considering the insurance wrapper and want to know what disqualifies it.',
+  'ppli-depth': 'you are considering this type of policy and want to know what can disqualify it.',
   'leverage-math': 'you want the real cost of borrowing before you sign.',
   'state-estate': 'you live in a state with its own estate or inheritance tax.',
   'box-spreads': 'you want cheap financing without selling stocks.',
@@ -72,30 +72,30 @@ const SKIP_WHEN: Record<string, string> = {
   'state-estate': 'you assume the federal $15M exclusion is the only threshold.',
   'box-spreads': 'you are not comfortable with options mechanics or early assignment risk.',
   'engine-a': 'you need growth more than a steady floor — yields are modest.',
-  'engine-b': `your investable core is under ${fmt(PPLI_QP_MIN)} — the minimum is not met.`,
+  'engine-b': `your invested amount is under ${fmt(PPLI_QP_MIN)} — the model minimum is not met.`,
   'engine-c': 'watching the value drop would make you sell.',
   leverage: 'a forced sale in a downturn would wreck the plan, or you would borrow more than the warning line.',
   oz: 'you might need the cash before the ten years are up.',
   qsbs: 'you cannot afford to lose the whole amount.',
-  legacy: 'your projected pile stays under the exclusion — this can wait.',
+  legacy: 'your projected balance stays under the exclusion — this can wait.',
   charitable: 'the goal is maximum income for you. This is not an income maximizer.',
   'pr-act60': 'you will not actually move, or you only borrow against stocks and never sell.',
   'real-estate': 'you might sell without a 1031 exchange lined up — deferred tax comes due.',
   'foreign-trust': 'someone promised it lowers your US income tax. It does not.',
-  expatriation: 'it is only about tax — the exit tax usually eats the win.',
+  expatriation: 'it is only about tax — the exit tax can outweigh the expected benefit.',
 };
 
 const MECHANISM: Record<string, string> = {
-  'engine-a': 'Munis pay tax-free interest instead of taxable interest, so more of each coupon reaches you.',
-  'engine-b': 'Qualifying policy growth is tax-deferred and beneficiaries receive the death benefit, but carrier charges and lapse risk remain.',
+  'engine-a': 'Municipal bonds pay generally federally tax-free interest instead of taxable interest, so more of each interest payment can reach you.',
+  'engine-b': 'Qualifying policy growth is tax-deferred and beneficiaries receive the death benefit, but insurance company charges and lapse risk remain.',
   'engine-c': 'Stocks compound at the equity rate; direct indexing harvests losses to offset gains.',
-  leverage: 'Borrowing against the pile gives you cash without a taxable sale — but the loan and its interest remain.',
+  leverage: 'Borrowing against the stock portfolio gives you cash without a taxable sale — but the loan and its interest remain.',
   oz: 'After 10 years, new appreciation is excluded, but the lockup and fund risk are real.',
-  qsbs: 'Startup stock can be excluded after 5 years, so a winner exits tax-free where a normal stock would be taxed.',
-  legacy: 'Moving growth into a dynasty trust avoids the 40% estate bite on the excess.',
+  qsbs: 'Qualifying startup-stock gains can be excluded after five years; ordinary stock gains remain taxable.',
+  legacy: 'Moving growth into a properly drafted dynasty trust can reduce the 40% estate tax on the excess.',
   charitable: 'A deduction in the big tax year reduces what the IRS takes, but the assets leave your estate.',
   'pr-act60': 'Post-move gains drop to 0%/4% federally, but you must actually live there.',
-  'real-estate': 'Depreciation shelters rent and 1031 defers gains, but the money is illiquid.',
+  'real-estate': 'Depreciation can shelter rent and a 1031 exchange can defer gains, but property can be difficult to sell quickly.',
   'foreign-trust': 'Protection improves, but for a US citizen the tax bill does not change.',
   expatriation: 'It ends US tax on worldwide income, at the price of the exit tax and possibly never living in the US again.',
   wing: "Retained gains get taxed at the trust's 0% situs instead of your home state's rate.",
@@ -103,11 +103,11 @@ const MECHANISM: Record<string, string> = {
   'ppli-depth': 'No numbers change — this tells you what can kill the policy before you buy it.',
   'leverage-math': 'No numbers change — this tells you what the loan costs.',
   'state-estate': 'No numbers change — this tells you whether your state also wants a cut.',
-  'box-spreads': 'No numbers change — this explains the cheap financing inside Engine C.',
+  'box-spreads': 'No numbers change — this explains the cheap financing inside the stock strategy.',
 };
 
 const TRADEOFF: Record<string, string> = {
-  'engine-a': 'Reliable tax-free income, but lower long-run growth than stocks.',
+  'engine-a': 'Generally federally tax-free bond income, but lower long-run growth potential than stocks.',
   'engine-b': 'Potential tax deferral and a death benefit, but underwriting, charges, complexity, and lapse risk.',
   'engine-c': 'Highest growth potential, but market volatility and drawdown risk.',
   leverage: 'Cash without selling, but interest costs and margin-call risk.',
@@ -124,7 +124,7 @@ const TRADEOFF: Record<string, string> = {
   'ppli-depth': 'No numbers change — what can kill the policy before you buy it.',
   'leverage-math': 'No numbers change — what the loan actually costs.',
   'state-estate': 'No numbers change — whether your state also wants a cut.',
-  'box-spreads': 'No numbers change — the cheap financing inside Engine C.',
+  'box-spreads': 'No numbers change — the cheap financing inside the stock strategy.',
 };
 
 interface Eligibility {
@@ -138,8 +138,8 @@ function eligibilityOf(id: string, core: number, stackEnd: number, typed: number
   switch (id) {
     case 'engine-b':
       return core >= PPLI_QP_MIN
-        ? { ok: true, label: 'Meets model threshold', reason: `Your investable core is ${fmt(core)} — above the ${fmt(PPLI_QP_MIN)} model threshold. Actual underwriting and eligibility still require professional review.` }
-        : { ok: false, label: 'Not yet — here\'s what\'s missing', reason: `The policy needs at least ${fmt(PPLI_QP_MIN)} in it. Your investable core is ${fmt(core)}.` };
+        ? { ok: true, label: 'Meets model threshold', reason: `Your invested amount is ${fmt(core)} — above the ${fmt(PPLI_QP_MIN)} model threshold. Actual underwriting and eligibility still require professional review.` }
+        : { ok: false, label: 'Not yet — here\'s what\'s missing', reason: `The policy needs at least ${fmt(PPLI_QP_MIN)} in it. Your invested amount is ${fmt(core)}.` };
     case 'oz':
     case 'qsbs':
     case 'real-estate':
@@ -148,13 +148,13 @@ function eligibilityOf(id: string, core: number, stackEnd: number, typed: number
         return { ok: false, label: 'Not yet — here\'s what\'s missing', reason: 'Type your winning cash amount on Goals & Fit first — there is no investable money yet.' };
       }
       if (typed <= 0) {
-        return { ok: false, label: 'Not yet — here\'s what\'s missing', reason: `Your ${fmt(core)} core qualifies, but nothing moves until you type a dollar amount below.` };
+        return { ok: false, label: 'Not yet — here\'s what\'s missing', reason: `Your invested amount of ${fmt(core)} meets the model threshold, but nothing moves until you type a dollar amount below.` };
       }
-      return { ok: true, label: 'Your numbers qualify', reason: `${fmt(typed)} typed from a ${fmt(core)} investable core.` };
+      return { ok: true, label: 'Your numbers qualify', reason: `${fmt(typed)} assigned from an invested amount of ${fmt(core)}.` };
     case 'legacy':
       return stackEnd > ESTATE_EXEMPTION
-        ? { ok: true, label: 'Your numbers qualify', reason: `Your projected 30-year pile is ${fmt(stackEnd)} — above the ${fmt(ESTATE_EXEMPTION)} exclusion. The pile is a rough proxy for your estate; a lawyer uses the real number.` }
-        : { ok: false, label: 'Not yet — here\'s what\'s missing', reason: `Your projected 30-year pile is ${fmt(stackEnd)}, under the ${fmt(ESTATE_EXEMPTION)} exclusion. The pile is only a rough proxy for your estate.` };
+        ? { ok: true, label: 'Your numbers qualify', reason: `Your projected 30-year balance is ${fmt(stackEnd)} — above the ${fmt(ESTATE_EXEMPTION)} exclusion. The balance is only a rough estimate of your estate; a lawyer uses the actual estate value.` }
+        : { ok: false, label: 'Not yet — here\'s what\'s missing', reason: `Your projected 30-year balance is ${fmt(stackEnd)}, under the ${fmt(ESTATE_EXEMPTION)} exclusion. The balance is only a rough estimate of your estate.` };
     case 'pr-act60':
       return core > 0
         ? { ok: true, label: 'Your numbers qualify', reason: 'The math works on your numbers — but it only counts if you actually move and live there more than half the year.' }
@@ -206,7 +206,7 @@ function readQuizTriggers(): Record<string, string[]> {
     if (a.renounce === 1) add('expatriation', 'Suggested because you said you would consider giving up US citizenship.');
     const start = JSON.parse(localStorage.getItem('lotteryStack.startChoices') ?? 'null');
     if (start?.legacy === 'yes') add('legacy', 'Suggested because you want money or a death benefit available for other people after you die.');
-    if (start?.ppli === 'explore') add('engine-b', 'You chose to explore life insurance. Review the insured person, owner, beneficiaries, carrier charges, and lapse risk before using it.');
+    if (start?.ppli === 'explore') add('engine-b', 'You chose to explore life insurance. Review the insured person, owner, beneficiaries, insurance company charges, and lapse risk before using it.');
   } catch {
     // No saved answers, storage unavailable, or bad JSON — hide the trigger lines.
   }
@@ -273,9 +273,9 @@ export default function StrategyView({ inputs, setInputs, asm, onUse }: Props) {
         </p>
         <div className="mt-4 grid gap-3 md:grid-cols-3">
           {([
-            { name: 'Steady income', ids: ['engine-a'], dial: 100, why: 'An income-focused bond allocation. PPLI stays off unless you deliberately add it later.' },
-            { name: 'Balanced', ids: ['engine-a', 'engine-c'], dial: 50, why: 'Bonds and stocks without automatically adding life insurance. You can explore PPLI separately.' },
-            { name: 'Maximum growth', ids: ['engine-c'], dial: 0, why: 'A stock-focused long-term allocation with no automatic insurance wrapper.' },
+            { name: 'Steady income', ids: ['engine-a'], dial: 100, why: 'An income-focused bond allocation. Life insurance stays off unless you deliberately add it later.' },
+            { name: 'Balanced', ids: ['engine-a', 'engine-c'], dial: 50, why: 'Bonds and stocks without automatically adding life insurance. You can explore life insurance separately.' },
+            { name: 'Maximum growth', ids: ['engine-c'], dial: 0, why: 'A stock-focused long-term allocation that does not add life insurance automatically.' },
           ] as const).map((mix) => (
             <button
               key={mix.name}
@@ -300,7 +300,7 @@ export default function StrategyView({ inputs, setInputs, asm, onUse }: Props) {
         </div>
         {core < PPLI_QP_MIN && (
           <p className="mt-3 text-[13px] text-muted-foreground">
-            At your size, PPLI is below the {fmt(PPLI_QP_MIN)} minimum — the first two mixes lean on bonds + stocks instead.
+            Your invested amount is below the {fmt(PPLI_QP_MIN)} model minimum for private placement life insurance (PPLI), so the first two mixes use bonds and stocks instead.
           </p>
         )}
       </section>
@@ -381,11 +381,11 @@ export default function StrategyView({ inputs, setInputs, asm, onUse }: Props) {
                 <span className="font-medium">What On does. </span>
                 {ON_DOES[s.id]}{' '}
                 {noChange
-                  ? 'On your numbers right now, turning this on does not change the safe yearly cash or the 30-year pile.'
+                  ? 'On your numbers right now, turning this on does not change the estimated yearly cash or the 30-year balance.'
                   : <div className="rounded-md bg-secondary px-3 py-2 text-[14px] leading-relaxed">
                       <span className="font-medium">What if you turn it on: </span>
-                      safe yearly cash <span className="font-num">{fmt(fx.cashOff)}</span> → <span className="font-num">{fmt(fx.cashOn)}</span>
-                      {' · '}30-year pile <span className="font-num">{fmt(fx.endOff)}</span> → <span className="font-num">{fmt(fx.endOn)}</span>
+                      estimated yearly cash <span className="font-num">{fmt(fx.cashOff)}</span> → <span className="font-num">{fmt(fx.cashOn)}</span>
+                      {' · '}30-year balance <span className="font-num">{fmt(fx.endOff)}</span> → <span className="font-num">{fmt(fx.endOn)}</span>
                       <div className="mt-1 text-muted-foreground">{MECHANISM[s.id]}</div>
                     </div>}
               </p>
@@ -433,7 +433,7 @@ export default function StrategyView({ inputs, setInputs, asm, onUse }: Props) {
                     onChange={(e) => setDollars(s.id, +e.target.value || 0)}
                     className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-num"
                   />
-                  <Chips chips={[{label:'5% of core',value:Math.round(core*0.05)},{label:'10% of core',value:Math.round(core*0.1)},{label:'25% of core',value:Math.round(core*0.25)}]} value={dollars[s.id]} onChange={(v)=>setDollars(s.id, v)} hint="How much of your core to put into this strategy. 5–10% is a sensible sleeve; 25% is the concentration warning line." />
+                  <Chips chips={[{label:'5% of invested amount',value:Math.round(core*0.05)},{label:'10% of invested amount',value:Math.round(core*0.1)},{label:'25% of invested amount',value:Math.round(core*0.25)}]} value={dollars[s.id]} onChange={(v)=>setDollars(s.id, v)} hint="Choose how much of your invested amount to assign to this strategy. 5–10% is a limited allocation; 25% is a concentration warning, not a recommendation." />
                   {sug && (
                     <button
                       type="button"

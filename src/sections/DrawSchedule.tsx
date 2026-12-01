@@ -24,7 +24,7 @@ const PATTERNS: Array<{ id: string; label: string; hint: string }> = [
   { id: 'flat', label: 'Same amount every year', hint: 'A flat check, forever. More stays compounding than with inflation-linked.' },
   { id: 'inflated', label: 'Grow it with prices', hint: 'The check rises with inflation, so your lifestyle stays constant in real terms.' },
   { id: 'front', label: 'More early, less later', hint: '1.5× the target for 10 years, then half. For people who want the big life now.' },
-  { id: 'back', label: 'Less early, more later', hint: 'Half the target for 10 years, then 1.5×. For people building the pile first.' },
+  { id: 'back', label: 'Less early, more later', hint: 'Half the target for 10 years, then 1.5×. For people who want to leave more money invested early on.' },
   { id: 'oneoff', label: 'One big year (year 5)', hint: '4× the target in year 5 — a house, a business, a dream — and the normal target otherwise.' },
   { id: 'skip5', label: 'Just grow for 5 years first', hint: '$0 for five years, then the normal target. Maximum compounding up front.' },
 ];
@@ -32,7 +32,7 @@ const RANGE_ACTIONS: Array<{ id: RangeAction; label: string }> = [
   { id: 'set', label: 'Set exact amount' }, { id: 'zero', label: 'Set to $0' },
   { id: 'ramp', label: 'Ramp from A to B' }, { id: 'percent-up', label: 'Increase by %' },
   { id: 'percent-down', label: 'Decrease by %' }, { id: 'dollars-up', label: 'Add dollars' },
-  { id: 'dollars-down', label: 'Subtract dollars' }, { id: 'cap', label: 'Cap at estimated capacity' },
+  { id: 'dollars-down', label: 'Subtract dollars' }, { id: 'cap', label: 'Cap at estimated yearly cash' },
   { id: 'clear', label: 'Clear custom edits' },
 ];
 const EVENT_PRESETS = ['Home purchase', 'Sailboat', 'Business investment', 'Gift', 'Vehicle', 'Rental property', 'Other event'];
@@ -136,7 +136,7 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
     }
     commit(next);
     setBaseline(next);
-    setNotice(`${PATTERNS.find((p) => p.id === id)?.label} is now the comparison baseline.`);
+    setNotice(`${PATTERNS.find((p) => p.id === id)?.label} is now the starting point for comparison.`);
   };
 
   const applyRange = () => {
@@ -202,7 +202,7 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
 
   const applyGoal = () => {
     commit({ overrides: goalPreview.overrides, flatDraw: goalType === 'delay' ? inputs.flatDraw : true, events: { ...(inputs.drawEvents ?? {}) } });
-    setNotice(goalType === 'delay' ? `Withdrawals are $0 through year ${delayYears - 1}.` : `Applied a solved draw of ${fmt(goalPreview.solved ?? 0)} per year from year 2 onward.`);
+    setNotice(goalType === 'delay' ? `Withdrawals are $0 through year ${delayYears - 1}.` : `Applied a solved withdrawal of ${fmt(goalPreview.solved ?? 0)} per year from year 2 onward.`);
   };
 
   const saveNamed = (duplicate = false) => {
@@ -212,7 +212,7 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
     setPatterns((prev) => [...prev, item]);
     setSelectedPattern(item.id);
     setPatternName('');
-    setNotice(`${name} saved as a reusable draw pattern.`);
+    setNotice(`${name} saved as a reusable withdrawal pattern.`);
   };
   const applyNamed = (id: string) => {
     const pattern = patterns.find((p) => p.id === id);
@@ -221,7 +221,7 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
     commit(next);
     setBaseline(next);
     setSelectedPattern(id);
-    setNotice(`${pattern.name} applied and set as the comparison baseline.`);
+    setNotice(`${pattern.name} applied and set as the starting point for comparison.`);
   };
   const deleteNamed = (id: string) => {
     setPatterns((prev) => prev.filter((p) => p.id !== id));
@@ -246,7 +246,7 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
     <section className="hairline-card p-5" aria-labelledby="draw-workbench-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 id="draw-workbench-title" className="font-display text-lg font-semibold">Custom draw schedule <span className="ml-1 text-[12px] font-normal text-muted-foreground">workbench</span></h3>
+          <h3 id="draw-workbench-title" className="font-display text-lg font-semibold">Custom withdrawal schedule <span className="ml-1 text-[12px] font-normal text-muted-foreground">workbench</span></h3>
           <p className="mt-1 max-w-[72ch] text-sm leading-relaxed text-muted-foreground">Start with a pattern, select a year or range, then apply an edit. The projection updates immediately. Undo, duplicate, or save the schedule as a named pattern.</p>
         </div>
         <div className="flex gap-2">
@@ -286,12 +286,12 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
       <div className="mt-4 rounded-md border border-input p-4">
         <h4 className="font-display text-base font-semibold">Goal-based solver</h4>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="text-[13px] font-medium sm:col-span-2">Goal<select aria-label="Draw goal" value={goalType} onChange={(e) => setGoalType(e.target.value as GoalType)} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm font-normal"><option value="preserve">Largest flat check while preserving the core</option><option value="legacy">Leave a chosen legacy</option><option value="spenddown">Use the stack up by year 30</option><option value="delay">Grow first, then start withdrawals</option></select></label>
+          <label className="text-[13px] font-medium sm:col-span-2">Goal<select aria-label="Withdrawal goal" value={goalType} onChange={(e) => setGoalType(e.target.value as GoalType)} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm font-normal"><option value="preserve">Largest flat yearly amount while keeping the original investment</option><option value="legacy">Leave a chosen legacy</option><option value="spenddown">Use up the money by year 30</option><option value="delay">Grow first, then start withdrawals</option></select></label>
           {goalType === 'legacy' && <AmountControl label={`Legacy at year ${HORIZON}`} value={legacyAmount} onChange={setLegacyAmount} totalMoney={result.core} mode={controlMode} purpose="legacy" chips={[{ label: '$0', value: 0 }, { label: '$10M', value: 10000000 }, { label: '$50M', value: 50000000 }, { label: '$100M', value: 100000000 }]} />}
           {goalType === 'delay' && <label className="text-[13px] font-medium">First withdrawal year<select aria-label="First withdrawal year" value={delayYears} onChange={(e) => setDelayYears(+e.target.value)} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm font-normal">{Array.from({ length: HORIZON - 1 }, (_, i) => i + 2).map((y) => <option key={y} value={y}>Year {y}</option>)}</select></label>}
         </div>
         <div className="mt-3 rounded-md bg-secondary px-3 py-2 text-sm leading-relaxed">
-          {goalType === 'delay' ? <span>Preview: $0 through year {delayYears - 1}, then the base withdrawal pattern. Ending balance: <strong>{fmtCompact(goalPreview.preview.stackEnd)}</strong>.</span> : <span>Preview: <strong>{fmt(goalPreview.solved ?? 0)}/yr</strong> from year 2 onward · ending balance <strong>{fmtCompact(goalPreview.preview.stackEnd)}</strong>{goalPreview.preview.depletedYear ? ` · runs dry around year ${goalPreview.preview.depletedYear}` : ' · no depletion in the model'}.</span>}
+          {goalType === 'delay' ? <span>Preview: $0 through year {delayYears - 1}, then the starting withdrawal pattern. Ending balance: <strong>{fmtCompact(goalPreview.preview.stackEnd)}</strong>.</span> : <span>Preview: <strong>{fmt(goalPreview.solved ?? 0)}/yr</strong> from year 2 onward · ending balance <strong>{fmtCompact(goalPreview.preview.stackEnd)}</strong>{goalPreview.preview.depletedYear ? ` · runs dry around year ${goalPreview.preview.depletedYear}` : ' · no shortfall in the model'}.</span>}
         </div>
         <button type="button" onClick={applyGoal} className="mt-3 rounded-md border border-primary bg-primary/10 px-4 py-2 text-sm font-medium text-primary cursor-pointer">Use this solved schedule</button>
       </div>
@@ -303,21 +303,21 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
             <YAxis tickFormatter={(v: number) => fmtCompact(v)} tick={{ fontSize: 11, fill: 'hsl(33 9% 38%)' }} tickLine={false} axisLine={false} width={52} />
             <Tooltip
               contentStyle={{ backgroundColor: 'hsl(40 60% 99%)', border: '1px solid hsl(38 28% 86%)', borderRadius: 10, fontSize: 13 }}
-              formatter={(v: number, name: string) => [fmtCompact(v), name === 'requested' ? 'Requested withdrawal' : name === 'draw' ? 'Actual cash to you' : 'Estimated sustainable capacity']}
+              formatter={(v: number, name: string) => [fmtCompact(v), name === 'requested' ? 'Requested withdrawal' : name === 'draw' ? 'Actual cash to you' : 'Estimated yearly cash']}
               labelFormatter={(year) => `Year ${year}${inputs.drawEvents?.[year] ? ` · ${inputs.drawEvents[year]}` : ''}`}
             />
             <Bar dataKey="requested" onClick={(data, _index, event) => selectYear(data.year, event.shiftKey)} radius={[3, 3, 0, 0]} name="Requested withdrawal" minPointSize={4}>
               {chartData.map((d) => <Cell key={d.year} cursor="pointer" data-year={d.year} fill={d.requested > d.capacity ? '#C42121' : d.year >= lo && d.year <= hi ? '#E5604A' : '#C9C1B7'} />)}
             </Bar>
-            <Bar dataKey="capacity" fill="#4C7A3F" name="Estimated sustainable capacity" radius={[3, 3, 0, 0]} />
+            <Bar dataKey="capacity" fill="#4C7A3F" name="Estimated yearly cash" radius={[3, 3, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-muted-foreground"><span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-[#E5604A]" />Selected years</span><span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-[#4C7A3F]" />Estimated sustainable capacity</span><span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-[#C42121]" />Above capacity</span></div>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-muted-foreground"><span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-[#E5604A]" />Selected years</span><span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-[#4C7A3F]" />Estimated yearly cash</span><span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-[#C42121]" />Above yearly cash estimate</span></div>
       </div>
 
       <div className="mt-4 overflow-x-auto rounded-md border border-input">
         <table className="w-full min-w-[860px] text-sm">
-          <thead className="bg-secondary text-left text-[12px] text-muted-foreground"><tr><th className="px-3 py-2 font-medium">Year</th><th className="px-3 py-2 font-medium">Cash to you</th><th className="px-3 py-2 font-medium">Quick actions</th><th className="px-3 py-2 text-right font-medium">Capacity</th><th className="px-3 py-2 text-right font-medium">Difference</th><th className="px-3 py-2 font-medium">Event label</th><th className="px-3 py-2 font-medium">Reset</th></tr></thead>
+          <thead className="bg-secondary text-left text-[12px] text-muted-foreground"><tr><th className="px-3 py-2 font-medium">Year</th><th className="px-3 py-2 font-medium">Cash to you</th><th className="px-3 py-2 font-medium">Quick actions</th><th className="px-3 py-2 text-right font-medium">Yearly cash estimate</th><th className="px-3 py-2 text-right font-medium">Difference</th><th className="px-3 py-2 font-medium">Event label</th><th className="px-3 py-2 font-medium">Reset</th></tr></thead>
           <tbody>
             {chartData.map((d) => {
               const y = d.year;
@@ -328,7 +328,7 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
                 <tr key={y} onClick={(e) => selectYear(y, e.shiftKey)} className={`cursor-pointer border-t border-border/60 ${y >= lo && y <= hi ? 'bg-accent/50' : ''}`}>
                   <td className="px-3 py-2 font-num">Y{y}</td>
                   <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}><input aria-label={`Withdrawal year ${y}`} type="number" min={0} step={10000} value={override ?? ''} placeholder={String(currentDesired(y))} onChange={(e) => setYear(y, e.target.value === '' ? null : Math.max(0, +e.target.value))} className={`w-32 rounded-md border px-2 py-1 font-num ${difference > 0 ? 'border-destructive/60 bg-destructive/5 text-destructive' : 'border-input bg-card'}`} /></td>
-                  <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}><div className="flex gap-1"><button type="button" onClick={() => setYear(y, 0)} className="rounded border border-input px-2 py-1 text-[11px] cursor-pointer" title={`Set year ${y} to zero`}>0</button><button type="button" onClick={() => setYear(y, currentDesired(y) * 2)} className="rounded border border-input px-2 py-1 text-[11px] cursor-pointer" title={`Double year ${y}`}>2×</button><button type="button" onClick={() => setYear(y, Math.round(d.capacity))} className="rounded border border-input px-2 py-1 text-[11px] cursor-pointer" title={`Cap year ${y} at estimated capacity`}>Cap</button></div></td>
+                  <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}><div className="flex gap-1"><button type="button" onClick={() => setYear(y, 0)} className="rounded border border-input px-2 py-1 text-[11px] cursor-pointer" title={`Set year ${y} to zero`}>0</button><button type="button" onClick={() => setYear(y, currentDesired(y) * 2)} className="rounded border border-input px-2 py-1 text-[11px] cursor-pointer" title={`Double year ${y}`}>2×</button><button type="button" onClick={() => setYear(y, Math.round(d.capacity))} className="rounded border border-input px-2 py-1 text-[11px] cursor-pointer" title={`Cap year ${y} at estimated yearly cash`}>Cap</button></div></td>
                   <td className="px-3 py-2 text-right font-num">{fmtCompact(d.capacity)}</td>
                   <td className={`px-3 py-2 text-right font-num ${difference > 0 ? 'text-destructive' : 'stat-good'}`}>{difference === 0 ? '—' : signed(difference)}</td>
                   <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}><input aria-label={`Event label year ${y}`} value={event} placeholder="Optional" onChange={(e) => setEvent(y, e.target.value)} className="w-32 rounded-md border border-input bg-card px-2 py-1 text-[12px]" /></td>
@@ -343,26 +343,26 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <CompareStat label="Total withdrawn" before={previousResult.cumCash} after={result.cumCash} />
         <CompareStat label={`Left at year ${HORIZON}`} before={previousResult.stackEnd} after={result.stackEnd} />
-        <CompareStat label="Fees + estimated tax drag" before={totalFees(previousResult)} after={totalFees(result)} higherIsGood={false} />
+        <CompareStat label="Fees + estimated tax cost" before={totalFees(previousResult)} after={totalFees(result)} higherIsGood={false} />
         <CompareStat label="Reinvested surplus" before={totalReinvested(previousResult)} after={totalReinvested(result)} />
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[13px] text-muted-foreground">
-        <span>Before: {previousResult.depletedYear ? `runs dry around year ${previousResult.depletedYear}` : 'no depletion'} · After: {result.depletedYear ? `runs dry around year ${result.depletedYear}` : 'no depletion'}</span>
-        <button type="button" onClick={() => { setBaseline(snapshotOf(inputs)); setNotice('The current schedule is now the comparison baseline.'); }} className="rounded-md border border-input px-3 py-1.5 text-[12px] cursor-pointer">Set current as comparison</button>
+        <span>Before: {previousResult.depletedYear ? `runs dry around year ${previousResult.depletedYear}` : 'no shortfall'} · After: {result.depletedYear ? `runs dry around year ${result.depletedYear}` : 'no shortfall'}</span>
+        <button type="button" onClick={() => { setBaseline(snapshotOf(inputs)); setNotice('The current schedule is now the starting point for comparison.'); }} className="rounded-md border border-input px-3 py-1.5 text-[12px] cursor-pointer">Set current as comparison</button>
       </div>
 
       <div className="mt-4 rounded-md border border-input p-4">
         <h4 className="font-display text-base font-semibold">Named patterns and duplication</h4>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
-          <input aria-label="Named draw pattern" value={patternName} onChange={(e) => setPatternName(e.target.value)} placeholder="e.g. Sailboat in year 2" className="rounded-md border border-input bg-card px-3 py-2 text-sm" />
+          <input aria-label="Named withdrawal pattern" value={patternName} onChange={(e) => setPatternName(e.target.value)} placeholder="e.g. Sailboat in year 2" className="rounded-md border border-input bg-card px-3 py-2 text-sm" />
           <button type="button" onClick={() => saveNamed()} className="rounded-md border border-primary bg-primary/10 px-4 py-2 text-sm font-medium text-primary cursor-pointer">Save named pattern</button>
           <button type="button" onClick={() => saveNamed(true)} className="inline-flex items-center justify-center gap-1.5 rounded-md border border-input px-4 py-2 text-sm cursor-pointer"><Copy className="h-4 w-4" /> Duplicate current</button>
         </div>
-        {patterns.length > 0 && <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center"><select aria-label="Saved draw patterns" value={selectedPattern} onChange={(e) => setSelectedPattern(e.target.value)} className="rounded-md border border-input bg-card px-3 py-2 text-sm"><option value="">Choose a saved pattern</option>{patterns.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select><button type="button" disabled={!selectedPattern} onClick={() => applyNamed(selectedPattern)} className="rounded-md border border-primary bg-primary/10 px-3 py-2 text-sm text-primary disabled:opacity-40 cursor-pointer">Apply pattern</button><button type="button" disabled={!selectedPattern} onClick={() => deleteNamed(selectedPattern)} className="rounded-md border border-input px-3 py-2 text-sm text-muted-foreground disabled:opacity-40 cursor-pointer">Delete pattern</button></div>}
+        {patterns.length > 0 && <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center"><select aria-label="Saved withdrawal patterns" value={selectedPattern} onChange={(e) => setSelectedPattern(e.target.value)} className="rounded-md border border-input bg-card px-3 py-2 text-sm"><option value="">Choose a saved pattern</option>{patterns.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select><button type="button" disabled={!selectedPattern} onClick={() => applyNamed(selectedPattern)} className="rounded-md border border-primary bg-primary/10 px-3 py-2 text-sm text-primary disabled:opacity-40 cursor-pointer">Apply pattern</button><button type="button" disabled={!selectedPattern} onClick={() => deleteNamed(selectedPattern)} className="rounded-md border border-input px-3 py-2 text-sm text-muted-foreground disabled:opacity-40 cursor-pointer">Delete pattern</button></div>}
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-[70ch] text-[13px] leading-relaxed text-muted-foreground">Withdrew more than you spent? Review it before year-end with your CPA and trustee. Future interest can be taxable, and returning cash to a trust or policy is not always a simple deposit. See the First-Year Guide.</p>
+        <p className="max-w-[70ch] text-[13px] leading-relaxed text-muted-foreground">Withdrew more than you spent? Review it before year-end with your certified public accountant (CPA) and trustee. Future interest can be taxable, and returning cash to a trust or policy is not always a simple deposit. See the First-Year Guide.</p>
         <button type="button" disabled={!hasCustom} onClick={resetSchedule} className="rounded-md border border-input px-3 py-1.5 text-xs text-muted-foreground hover:text-destructive disabled:opacity-40 cursor-pointer">Reset entire schedule</button>
       </div>
       {notice && <p role="status" className="mt-3 rounded-md bg-accent px-3 py-2 text-sm text-accent-foreground">{notice}</p>}
