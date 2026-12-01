@@ -38,11 +38,11 @@ export interface SensitivityResult {
 }
 
 const TORNADO_SPECS: Array<{ key: keyof Assumptions; label: string }> = [
-  { key: 'muniYield', label: 'Muni yield' },
+  { key: 'muniYield', label: 'Municipal bond yield' },
   { key: 'ppliGrowth', label: 'Insurance growth' },
-  { key: 'ppliDraw', label: 'Insurance draw' },
+  { key: 'ppliDraw', label: 'Insurance yearly withdrawal' },
   { key: 'eqGrowth', label: 'Stock growth' },
-  { key: 'eqDraw', label: 'Stock draw' },
+  { key: 'eqDraw', label: 'Stock yearly withdrawal' },
   { key: 'inflation', label: 'Inflation' },
   { key: 'ltcgRate', label: 'Tax on gains' },
 ];

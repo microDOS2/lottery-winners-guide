@@ -22,13 +22,13 @@ const tipStyle = {
   color: 'hsl(25 55% 10%)',
 };
 
-export function AllocationDonut({ muni, ppli, equity, reserve, sleeve = 0, sleeveName = 'Sleeve' }: { muni: number; ppli: number; equity: number; reserve: number; sleeve?: number; sleeveName?: string }) {
+export function AllocationDonut({ muni, ppli, equity, reserve, sleeve = 0, sleeveName = 'Optional strategy' }: { muni: number; ppli: number; equity: number; reserve: number; sleeve?: number; sleeveName?: string }) {
   const data = [
-    { name: 'Muni ladder (A)', value: muni, color: CHART_COLORS.muni },
-    { name: 'PPLI (B)', value: ppli, color: CHART_COLORS.ppli },
-    { name: 'Equities (C)', value: equity, color: CHART_COLORS.equity },
+    { name: 'Municipal bonds (A)', value: muni, color: CHART_COLORS.muni },
+    { name: 'Life insurance (B)', value: ppli, color: CHART_COLORS.ppli },
+    { name: 'Stocks (C)', value: equity, color: CHART_COLORS.equity },
     ...(sleeve > 0 ? [{ name: sleeveName, value: sleeve, color: '#6B6359' }] : []),
-    ...(reserve > 0 ? [{ name: 'Entity #4 reserve', value: reserve, color: CHART_COLORS.reserve }] : []),
+    ...(reserve > 0 ? [{ name: 'Year-1 purchase reserve', value: reserve, color: CHART_COLORS.reserve }] : []),
   ].filter((d) => d.value > 0);
   const total = data.reduce((s, d) => s + d.value, 0);
   return (
@@ -47,7 +47,7 @@ export function AllocationDonut({ muni, ppli, equity, reserve, sleeve = 0, sleev
           {fmtCompact(total)}
         </text>
         <text x="50%" y="58%" textAnchor="middle" fontSize={12.5} fill="hsl(33 9% 38%)">
-          working capital
+          Total allocated
         </text>
         <Legend
           iconType="circle"
@@ -62,7 +62,7 @@ export function AllocationDonut({ muni, ppli, equity, reserve, sleeve = 0, sleev
 export function ProjectionChart({ stack, baseline }: { stack: ProjectionRow[]; baseline: ProjectionRow[] }) {
   const data = stack.map((r, i) => ({
     year: r.year,
-    'Trust stack': Math.round(r.end),
+    'Trust plan': Math.round(r.end),
     'Plain taxable account': Math.round(baseline[i]?.end ?? 0),
   }));
   return (
@@ -79,7 +79,7 @@ export function ProjectionChart({ stack, baseline }: { stack: ProjectionRow[]; b
         />
         <Tooltip contentStyle={tipStyle} formatter={(v: number, name: string) => [fmt(v), name]} labelFormatter={(l) => `Year ${l}`} />
         <Legend iconType="plainline" formatter={(v: string) => <span style={{ color: 'hsl(25 55% 10%)', fontSize: 13 }}>{v}</span>} />
-        <Line type="monotone" dataKey="Trust stack" stroke={CHART_COLORS.stack} strokeWidth={2.5} dot={false} />
+        <Line type="monotone" dataKey="Trust plan" stroke={CHART_COLORS.stack} strokeWidth={2.5} dot={false} />
         <Line type="monotone" dataKey="Plain taxable account" stroke={CHART_COLORS.baseline} strokeWidth={2} strokeDasharray="6 4" dot={false} />
       </LineChart>
     </ResponsiveContainer>
@@ -112,7 +112,7 @@ export function FlowDiagram({ compact = false }: { compact?: boolean }) {
   const box = (x: number, y: number, w: number, h: number) =>
     `M${x},${y} h${w} a6,6 0 0 1 6,6 v${h} a6,6 0 0 1 -6,6 h-${w} a6,6 0 0 1 -6,-6 v-${h} a6,6 0 0 1 6,-6 z`;
   return (
-    <svg viewBox="0 0 720 296" className="w-full" role="img" aria-label="Money flow: gross prize flows to Trust 1, then out to the engines">
+    <svg viewBox="0 0 720 296" className="w-full" role="img" aria-label="Money flow: prize before tax goes to the main trust account and then to each strategy">
       <defs>
         <marker id="arr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
           <path d="M0,0 L8,4 L0,8 z" fill="#7B6556" />
@@ -120,28 +120,28 @@ export function FlowDiagram({ compact = false }: { compact?: boolean }) {
       </defs>
       {/* Source */}
       <path d={box(20, 96, 150, 56)} fill="#2A1A0E" />
-      <text x={95} y={119} textAnchor="middle" fill="#FAF7F1" fontSize={14} fontWeight={600}>Gross prize</text>
-      <text x={95} y={137} textAnchor="middle" fill="#D9CFC2" fontSize={12}>after 24% + state withholding</text>
+      <text x={95} y={119} textAnchor="middle" fill="#FAF7F1" fontSize={14} fontWeight={600}>Prize before tax</text>
+      <text x={95} y={137} textAnchor="middle" fill="#D9CFC2" fontSize={12}>after estimated withholding</text>
       {/* Trust 1 */}
       <path d={box(240, 84, 168, 80)} fill="#FFFDF9" stroke="#E6DFD3" strokeWidth={1.5} />
-      <text x={324} y={108} textAnchor="middle" fill="#2A1A0E" fontSize={14} fontWeight={700} fontFamily="Fraunces, serif">Trust #1 · Master</text>
-      <text x={324} y={126} textAnchor="middle" fill="#6B6359" fontSize={12}>April 15 tax reserve (T-Bills)</text>
-      <text x={324} y={141} textAnchor="middle" fill="#6B6359" fontSize={12}>Year-1 living reserve</text>
+      <text x={324} y={108} textAnchor="middle" fill="#2A1A0E" fontSize={14} fontWeight={700} fontFamily="Fraunces, serif">Trust #1 · Main account</text>
+      <text x={324} y={126} textAnchor="middle" fill="#6B6359" fontSize={12}>Money reserved for taxes (Treasury bills)</text>
+      <text x={324} y={141} textAnchor="middle" fill="#6B6359" fontSize={12}>Money reserved for year-1 spending</text>
       {/* Engines */}
       <path d={box(486, 16, 226, 50)} fill="#FBE7E0" stroke="#E5604A" strokeWidth={1.5} />
-      <text x={570} y={36} textAnchor="middle" fill="#2A1A0E" fontSize={14} fontWeight={700} fontFamily="Fraunces, serif">Trust #3 · PPLI — Engine B</text>
-      <text x={570} y={52} textAnchor="middle" fill="#6B6359" fontSize={11}>untaxed growth · ~4.5% draw</text>
+      <text x={570} y={36} textAnchor="middle" fill="#2A1A0E" fontSize={14} fontWeight={700} fontFamily="Fraunces, serif">Trust #3 · Life insurance</text>
+      <text x={570} y={52} textAnchor="middle" fill="#6B6359" fontSize={11}>estimated tax-deferred growth · ~4.5% yearly withdrawal</text>
 
       <path d={box(486, 92, 226, 50)} fill="#EDF3E9" stroke="#4C7A3F" strokeWidth={1.5} />
-      <text x={570} y={112} textAnchor="middle" fill="#2A1A0E" fontSize={14} fontWeight={700} fontFamily="Fraunces, serif">Trust #2 · Munis — Engine A</text>
-      <text x={570} y={128} textAnchor="middle" fill="#6B6359" fontSize={12}>federal tax-free interest</text>
+      <text x={570} y={112} textAnchor="middle" fill="#2A1A0E" fontSize={14} fontWeight={700} fontFamily="Fraunces, serif">Trust #2 · Municipal bonds</text>
+      <text x={570} y={128} textAnchor="middle" fill="#6B6359" fontSize={12}>generally federally tax-free interest</text>
 
       <path d={box(486, 168, 226, 50)} fill="#FBF3DF" stroke="#D9A441" strokeWidth={1.5} />
-      <text x={570} y={188} textAnchor="middle" fill="#2A1A0E" fontSize={14} fontWeight={700} fontFamily="Fraunces, serif">Trust #2 · Equities — Engine C</text>
-      <text x={570} y={204} textAnchor="middle" fill="#6B6359" fontSize={12}>growth + daily loss harvesting</text>
+      <text x={570} y={188} textAnchor="middle" fill="#2A1A0E" fontSize={14} fontWeight={700} fontFamily="Fraunces, serif">Trust #2 · Stocks</text>
+      <text x={570} y={204} textAnchor="middle" fill="#6B6359" fontSize={12}>growth, with losses used to offset gains</text>
 
       <path d={box(486, 232, 190, 34)} fill="#F6F1EA" stroke="#E6DFD3" strokeWidth={1.2} />
-      <text x={570} y={245} textAnchor="middle" fill="#6B6359" fontSize={12.5}>Entity #4 · anonymous WY LLC</text>
+      <text x={570} y={245} textAnchor="middle" fill="#6B6359" fontSize={12.5}>Entity #4 · anonymous Wyoming LLC</text>
 
       {/* Arrows */}
       <line x1={176} y1={124} x2={234} y2={124} stroke="#7B6556" strokeWidth={1.8} markerEnd="url(#arr)" />
@@ -151,7 +151,7 @@ export function FlowDiagram({ compact = false }: { compact?: boolean }) {
       <path d="M408,152 C 440,152 444,244 480,246" fill="none" stroke="#9C9388" strokeWidth={1.4} strokeDasharray="4 3" markerEnd="url(#arr)" />
       {!compact && (
         <text x={20} y={286} fill="#9C9388" fontSize={12}>
-          Month 13+: automated tax-free draws flow back to your checking — the engines keep compounding.
+          From year 2: withdrawals return to your checking while the remaining money stays invested.
         </text>
       )}
     </svg>
