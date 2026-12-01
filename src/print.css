@@ -110,3 +110,15 @@
     text-decoration: none !important;
   }
 }
+
+
+/* Keep wide summary tables inside their own scroll areas on small screens. */
+@media screen and (max-width: 640px) {
+  .plan-summary .ps-table {
+    display: block;
+    width: 100% !important;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+}

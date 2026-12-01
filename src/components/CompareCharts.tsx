@@ -46,7 +46,7 @@ export function ScenarioLines({ scenarios, baselineLetter }: { scenarios: Scenar
 export function ScenarioBars({ scenarios }: { scenarios: ScenarioWithResult[] }) {
   const data = scenarios.map((s) => ({
     name: s.letter,
-    'Tax-free capacity /yr': Math.round(s.result.capacity),
+    'Yearly cash estimate /yr': Math.round(s.result.capacity),
     [`Net worth @${HORIZON}y`]: Math.round(s.result.stackEnd),
     'Edge over taxable': Math.round(Math.max(0, s.result.advantage)),
   }));
@@ -58,8 +58,8 @@ export function ScenarioBars({ scenarios }: { scenarios: ScenarioWithResult[] })
         <YAxis tickFormatter={(v: number) => fmtCompact(v)} tick={{ fontSize: 12.5, fill: 'hsl(33 9% 38%)' }} tickLine={false} axisLine={false} width={64} />
         <Tooltip contentStyle={tipStyle} formatter={(v: number, name: string) => [fmt(v), name]} />
         <Legend formatter={(v: string) => <span style={{ color: 'hsl(25 55% 10%)', fontSize: 13 }}>{v}</span>} />
-        <Bar dataKey="Tax-free capacity /yr" fill="#E5604A" radius={[4, 4, 0, 0]} />
-        <Bar dataKey="Net worth @25y" fill="#4C7A3F" radius={[4, 4, 0, 0]} />
+        <Bar dataKey="Yearly cash estimate /yr" fill="#E5604A" radius={[4, 4, 0, 0]} />
+        <Bar dataKey={`Net worth @${HORIZON}y`} fill="#4C7A3F" radius={[4, 4, 0, 0]} />
         <Bar dataKey="Edge over taxable" fill="#D9A441" radius={[4, 4, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>

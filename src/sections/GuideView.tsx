@@ -9,7 +9,7 @@ export function GuideView() {
       <SectionTitle
         num="04"
         title={<>The first year, <span className="sig-italic">step by step</span></>}
-        blurb="From 'I won' to 'the stack pays me tax-free every month.' The sequence matters as much as the pieces."
+        blurb="From winning to receiving tax-free income every month. The sequence matters as much as the pieces."
       />
 
       <div className="hairline-card p-5">
