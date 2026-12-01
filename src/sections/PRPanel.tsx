@@ -34,6 +34,7 @@ export default function PRPanel({ inputs, setInputs, result: r }: Props) {
         <label className="block">
           <span className="mb-1.5 block text-[14px] font-medium">When would you file?</span>
           <select
+            data-choice="pr-filing"
             className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm"
             value={inputs.prFiling}
             onChange={(e) => set('prFiling', e.target.value as Inputs['prFiling'])}
@@ -53,6 +54,7 @@ export default function PRPanel({ inputs, setInputs, result: r }: Props) {
               onChange={(e) => set('preMoveGains', +e.target.value || 0)}
             />
             <select
+              data-choice="pre-move-window"
               className="rounded-md border border-input bg-card px-2 py-2 text-sm"
               value={inputs.preMoveWindow}
               onChange={(e) => set('preMoveWindow', e.target.value as Inputs['preMoveWindow'])}
@@ -81,7 +83,7 @@ export default function PRPanel({ inputs, setInputs, result: r }: Props) {
 
       <p className="mt-4 rounded-md bg-secondary px-3 py-2 text-[14px] leading-relaxed text-muted-foreground">
         How the model treats it: Puerto Rico removes <em>federal</em> tax on post-move capital gains (IRC §933), so the taxable starting-point comparison uses {r.prRate === 0 ? '0%' : '4%'} on gains instead of 23.8% + state.
-        US-source dividends and interest stay federally taxable even in PR — Act 60 portfolios are structured around growth and gains, not yield.
+        US-source dividends, interest, and other non–Puerto Rico-source income stay federally taxable even in PR. The 10-year lookback can also treat pre-move investment property gains as U.S.-source. Act 60 portfolios are structured around qualifying gains, not a blanket federal tax exemption.
       </p>
 
       {inputs.entity4 > 0 && (

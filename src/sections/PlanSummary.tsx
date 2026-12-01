@@ -6,6 +6,7 @@ import { stateByCode } from '../lib/taxdata';
 import { GUIDE_STEPS, STRATEGIES } from '../lib/content';
 import type { PlanSet } from '../lib/plans';
 import type { ScenarioSlot } from './CalculatorView';
+import AdvisorChecklist from '../components/AdvisorChecklist';
 import '../print.css';
 
 interface Props {
@@ -89,6 +90,9 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
       : '$0 included deliberately — no annual administration costs modeled';
 
   const cashReady = r.missing.length === 0;
+  const taxReady = Boolean(inp.basis && inp.filing && inp.state);
+  const taxValue = (value: number) => taxReady ? fmt(value) : 'Not estimated';
+  const planValue = (value: number | string) => cashReady ? value : 'Not complete';
 
   return (
     <div className="plan-summary mx-auto max-w-3xl px-4 py-8 text-foreground">
@@ -111,20 +115,22 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
         </button>
       </header>
 
+      <AdvisorChecklist inputs={inp} result={r} />
+
       {/* ---- Prize waterfall ---- */}
       <section className="ps-section mt-8">
         <h2 className="font-display text-xl font-semibold">Where the prize goes</h2>
         <table className="ps-table mt-3 w-full text-base">
           <tbody>
-            <Row label="Gross prize (before tax)" value={fmt(r.gross)} />
-            <Row label="Less: federal income tax" value={`−${fmt(r.fedTax)}`} sub />
-            <Row label={`Less: ${st.name} state tax`} value={`−${fmt(r.stateTax)}`} sub />
-            <Row label="Net after-tax cash" value={fmt(r.net)} strong />
+            <Row label="Gross prize (before tax)" value={taxValue(r.gross)} />
+            <Row label="Less: federal income tax" value={taxReady ? `−${fmt(r.fedTax)}` : 'Not estimated'} sub />
+            <Row label={`Less: ${st.name} state tax`} value={taxReady ? `−${fmt(r.stateTax)}` : 'Not estimated'} sub />
+            <Row label="Net after-tax cash" value={taxValue(r.net)} strong />
             {carved.filter(([, v]) => v > 0).map(([label, v]) => (
               <Row key={label} label={`Less: ${label.toLowerCase()}`} value={`−${fmt(v)}`} sub />
             ))}
             <Row label="Less: year-1 reserve (first-year spending + setup costs)" value={`−${fmt(r.yr1Reserve)}`} sub />
-            <Row label="Invested amount" value={fmt(r.core)} strong />
+            <Row label="Invested amount" value={taxValue(r.core)} strong />
           </tbody>
         </table>
         {inp.basis === 'net' && (
@@ -148,24 +154,24 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
           <tbody>
             <tr>
               <td className="py-1.5 pr-4">Bonds — municipal bonds (generally federally tax-free interest)</td>
-              <td className="py-1.5 pr-4 text-right whitespace-nowrap font-num">{fmt(r.muni)}</td>
-              <td className="py-1.5 text-right whitespace-nowrap font-num">{r.core > 0 ? pct(r.muni / r.core) : '—'}</td>
+              <td className="py-1.5 pr-4 text-right whitespace-nowrap font-num">{cashReady ? fmt(r.muni) : 'Not complete'}</td>
+              <td className="py-1.5 text-right whitespace-nowrap font-num">{cashReady && r.core > 0 ? pct(r.muni / r.core) : 'Not complete'}</td>
             </tr>
             <tr>
               <td className="py-1.5 pr-4">Insurance — private placement life insurance (potential tax-deferred growth and tax-advantaged access when policy rules are met)</td>
-              <td className="py-1.5 pr-4 text-right whitespace-nowrap font-num">{fmt(r.ppli)}</td>
-              <td className="py-1.5 text-right whitespace-nowrap font-num">{r.core > 0 ? pct(r.ppli / r.core) : '—'}</td>
+              <td className="py-1.5 pr-4 text-right whitespace-nowrap font-num">{cashReady ? fmt(r.ppli) : 'Not complete'}</td>
+              <td className="py-1.5 text-right whitespace-nowrap font-num">{cashReady && r.core > 0 ? pct(r.ppli / r.core) : 'Not complete'}</td>
             </tr>
             <tr>
               <td className="py-1.5 pr-4">Stocks — directly owned individual stocks (growth with tax-loss harvesting)</td>
-              <td className="py-1.5 pr-4 text-right whitespace-nowrap font-num">{fmt(r.equity)}</td>
-              <td className="py-1.5 text-right whitespace-nowrap font-num">{r.core > 0 ? pct(r.equity / r.core) : '—'}</td>
+              <td className="py-1.5 pr-4 text-right whitespace-nowrap font-num">{cashReady ? fmt(r.equity) : 'Not complete'}</td>
+              <td className="py-1.5 text-right whitespace-nowrap font-num">{cashReady && r.core > 0 ? pct(r.equity / r.core) : 'Not complete'}</td>
             </tr>
             {r.sleeveAmount > 0 && sleeveName && (
               <tr>
                 <td className="py-1.5 pr-4">Optional strategy — {sleeveName}</td>
-                <td className="py-1.5 pr-4 text-right whitespace-nowrap font-num">{fmt(r.sleeveAmount)}</td>
-                <td className="py-1.5 text-right whitespace-nowrap font-num">{pct(r.sleeveAmount / r.core)}</td>
+                <td className="py-1.5 pr-4 text-right whitespace-nowrap font-num">{cashReady ? fmt(r.sleeveAmount) : 'Not complete'}</td>
+                <td className="py-1.5 text-right whitespace-nowrap font-num">{cashReady && r.core > 0 ? pct(r.sleeveAmount / r.core) : 'Not complete'}</td>
               </tr>
             )}
           </tbody>
@@ -229,12 +235,12 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
             </thead>
             <tbody className="font-num">
               {([
-                ['Net after-tax', (x: StackResult) => fmt(x.net)],
-                ['Invested amount', (x: StackResult) => fmt(x.core)],
-                ['Yearly cash estimate', (x: StackResult) => fmt(x.capacity)],
-                ['Balance at year 25', (x: StackResult) => fmt(x.projection[24]?.end ?? 0)],
-                [`Balance at year ${HORIZON}`, (x: StackResult) => fmt(x.stackEnd)],
-                ['Estimated advantage over taxable account', (x: StackResult) => fmt(x.advantage)],
+                ['Net after-tax', (x: StackResult) => taxReady ? fmt(x.net) : 'Not estimated'],
+                ['Invested amount', (x: StackResult) => planValue(fmt(x.core))],
+                ['Yearly cash estimate', (x: StackResult) => planValue(fmt(x.capacity))],
+                ['Balance at year 25', (x: StackResult) => planValue(fmt(x.projection[24]?.end ?? 0))],
+                [`Balance at year ${HORIZON}`, (x: StackResult) => planValue(fmt(x.stackEnd))],
+                ['Estimated advantage over taxable account', (x: StackResult) => planValue(fmt(x.advantage))],
               ] as const).map(([label, fn]) => (
                 <tr key={label}>
                   <td className="py-1.5 pr-4 font-sans text-muted-foreground">{label}</td>

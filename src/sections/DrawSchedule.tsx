@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { computeStack, drawForYear, fmt, fmtCompact, HORIZON, solveSpendForTarget, type Assumptions, type Inputs, type StackResult } from '../lib/calc';
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell } from 'recharts';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell, LabelList } from 'recharts';
 import { Copy, Redo2, Undo2 } from 'lucide-react';
 import AmountControl from '../components/AmountControl';
 import type { ControlMode } from '../lib/options';
@@ -326,6 +326,11 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
             />
             <Bar dataKey="requested" onClick={(data, _index, event) => selectYear(data.year, event.shiftKey)} radius={[3, 3, 0, 0]} name="Requested withdrawal" minPointSize={4}>
               {chartData.map((d) => <Cell key={d.year} cursor="pointer" data-year={d.year} fill={d.requested > d.capacity ? '#C42121' : d.year >= lo && d.year <= hi ? '#E5604A' : '#C9C1B7'} />)}
+              <LabelList content={({ x, y, width, index }: { x?: number | string; y?: number | string; width?: number | string; index?: number | string }) => {
+                const d = chartData[Number(index) || 0];
+                if (!d || d.requested <= d.capacity) return null;
+                return <text x={Number(x) + Number(width) / 2} y={Number(y) - 3} textAnchor="middle" fontSize={13} fontWeight={700} fill="#A01818" aria-hidden={true}>!</text>;
+              }} />
             </Bar>
             <Bar dataKey="capacity" fill="#4C7A3F" name="Estimated yearly cash" radius={[3, 3, 0, 0]} />
           </BarChart>

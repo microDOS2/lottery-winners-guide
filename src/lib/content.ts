@@ -44,7 +44,7 @@ export const GUIDE_STEPS: GuideStep[] = [
   {
     phase: 'Claiming',
     title: 'Choose lump sum or annuity — you usually get one shot',
-    body: 'The lump sum is roughly 60% of the advertised jackpot, paid now; the annuity pays the full headline number over 30 years. Cash invested well usually wins on the math, but the annuity is forced discipline against blowing it. Most lotteries give you a short window — often 60 days — to elect, and the choice is permanent.',
+    body: 'The cash option is often a fraction of the advertised jackpot, paid now; the annuity pays the full headline number over time. The percentage varies by lottery and prize, so use the lottery’s published cash option rather than a rule of thumb. Cash invested well usually wins on the math, but the annuity is forced discipline against blowing it. Most lotteries give you a short window — often 60 days — to elect, and the choice is permanent.',
   },
   {
     phase: 'First month',
@@ -69,7 +69,7 @@ export const GUIDE_STEPS: GuideStep[] = [
   {
     phase: 'If Puerto Rico',
     title: 'Mind the Act 60 clock — the Dec 31, 2026 filing deadline',
-    body: 'Moving to Puerto Rico can take qualifying capital gains to 0% federal, but only for years you are a bona fide resident, and the decree and filings have hard deadlines — the current filing cutoff is December 31, 2026. The prize itself is taxed where you lived when you won; moving does not change that. If PR is on the table, the planning starts immediately, not after the move.',
+    body: 'Puerto Rico can exclude qualifying Puerto Rico-source capital gains from US federal tax, but only for years you are a bona fide resident, and the decree and filings have hard deadlines — the current filing cutoff is December 31, 2026. U.S.-source dividends and interest remain taxable, and pre-move investment property gains may be subject to a 10-year lookback. The prize itself is taxed where you lived when you won; moving does not change that. If PR is on the table, the planning starts immediately, not after the move.',
   },
   {
     phase: 'Every December',
@@ -198,10 +198,10 @@ export const STRATEGIES: Strategy[] = [
     id: 'pr-act60',
     tag: 'New module · Global',
     name: 'Puerto Rico Act 60',
-    oneLiner: 'Can exclude stock gains from US federal tax in a year you qualify as a bona fide resident. It does not change the prize tax. It does not add to the tax-free pieces of the plan.',
+    oneLiner: 'Can exclude qualifying Puerto Rico-source stock gains from US federal tax in a year you are a bona fide resident. It does not change the prize tax or make U.S.-source dividends and interest tax-free. Pre-move investment gains may be subject to the 10-year lookback.',
     taxMagic: 'Bona fide residency is decided one tax year at a time. You must meet the presence test, the tax-home test, and the closer-connection test for that year. The usual presence test is 183 days in Puerto Rico. Days outside Puerto Rico do not count. A mailing address, bills, and a license do not replace the days. In a year you qualify, stock gains sold that year can be Puerto Rico-source and excluded from US federal tax. In a year you do not qualify, those gains are taxed under the ordinary US rules. Living there one year does not carry the status into the next.',
     qualifies: 'You must be in Puerto Rico for the required days in the year, and meet the tax-home and closer-connection tests. A decree and the local charity contribution are separate requirements for the local rate.',
-    watchOut: 'Compared with Nevada: Nevada has no state income tax, and traveling does not turn that off, because there is no day-count test. You still pay US federal tax on stock gains every year. Puerto Rico can remove that federal tax on qualifying gains, but only in the years you qualify. If you never sell the stocks and only borrow against them, Puerto Rico adds nothing to the plan. The prize is taxed in the state you live in when you receive it. Moving does not change that.',
+    watchOut: 'The benefit is limited to qualifying Puerto Rico-source gains. U.S.-source dividends, interest, and other non–Puerto Rico-source income remain federally taxable. The 10-year lookback can treat pre-move investment property gains as U.S.-source. Actual residency, asset history, and decree requirements apply. The prize is taxed in the state you live in when you receive it; moving does not change that.',
     plugsIn: 'A residency option. It matters only if stocks are sold in a qualifying year. The bond interest, the policy withdrawals, qualifying startup-stock gains, and opportunity-zone appreciation after ten years are already federal exclusions. Puerto Rico does not add to them.',
     stat: '0% / 4%',
     statLabel: 'decree rate if you qualify that year',

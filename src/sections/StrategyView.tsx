@@ -95,7 +95,7 @@ const MECHANISM: Record<string, string> = {
   qsbs: 'Qualifying startup-stock gains can be excluded after five years; ordinary stock gains remain taxable.',
   legacy: 'Moving growth into a properly drafted dynasty trust can reduce the 40% estate tax on the excess.',
   charitable: 'A deduction in the big tax year reduces what the IRS takes, but the assets leave your estate.',
-  'pr-act60': 'Post-move gains drop to 0%/4% federally, but you must actually live there.',
+  'pr-act60': 'Qualifying Puerto Rico-source gains may use the decree’s 0%/4% rate; U.S.-source income remains federally taxable.',
   'real-estate': 'Depreciation can shelter rent and a 1031 exchange can defer gains, but property can be difficult to sell quickly.',
   'foreign-trust': 'Protection improves, but for a US citizen the tax bill does not change.',
   expatriation: 'It ends US tax on worldwide income, at the price of the exit tax and possibly never living in the US again.',

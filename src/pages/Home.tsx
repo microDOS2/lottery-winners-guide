@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { DEFAULT_INPUTS, DEFAULT_ASSUMPTIONS, LEGACY_ASSUMPTIONS, computeStack, type Inputs, type Assumptions } from '../lib/calc';
 import { QUIZ } from '../lib/quiz';
 import CalculatorView, { type ScenarioSlot } from '../sections/CalculatorView';
@@ -201,6 +201,9 @@ export default function Home() {
   });
   const [notice, setNotice] = useState<EngineNotice | null>(null);
   const [touring, setTouring] = useState(false);
+  const [largeDisplay, setLargeDisplay] = useState(() => {
+    try { return localStorage.getItem('lotteryStack.displayMode') === 'large'; } catch { return false; }
+  });
   const [resetKey, setResetKey] = useState(0);
   const [entities, setEntitiesRaw] = useState<EntityItem[]>(() => {
     try { return normalizeEntities(JSON.parse(localStorage.getItem('lotteryStack.entities') ?? '[]')); } catch { return []; }
@@ -228,8 +231,9 @@ export default function Home() {
       localStorage.setItem('lotteryStack.quizAnswers', JSON.stringify(allAnswers));
       localStorage.setItem('lotteryStack.age', '55');
       localStorage.setItem('lotteryStack.startChoices', JSON.stringify({ risk: 'balanced', legacy: 'unsure', ppli: 'not_now', purchase: 'later' }));
+      localStorage.setItem('lotteryStack.sampleLoaded', '1');
     } catch { /* ignore */ }
-    setInputsRaw((p) => ({ ...p, amount, basis: 'gross', filing: 'single', state: 'CO', target: 'WY', spend: p.spend > 0 ? p.spend : 500_000, mode: 'balanced', dial: 50, adminFeeMode: 'basic', ppliEnabled: false, ppliFeeMode: 'none', ppliFee: 0, prFiling: 'pre2027', preMoveWindow: 'within10' }));
+    setInputsRaw(() => ({ ...DEFAULT_INPUTS, amount, basis: 'gross', filing: 'single', state: 'CO', target: 'WY', spend: 500_000, mode: 'balanced', dial: 50, adminFeeMode: 'basic', ppliEnabled: false, ppliFeeMode: 'none', ppliFee: 0, prFiling: 'pre2027', preMoveWindow: 'within10' }));
     dismissWelcome();
     setView('goals');
     setResetKey((k) => k + 1);
@@ -250,6 +254,9 @@ export default function Home() {
   useEffect(() => {
     try { localStorage.setItem('lotteryStack.assumptions', JSON.stringify(asm)); stampSchema(); } catch { /* ignore */ }
   }, [asm]);
+  useEffect(() => {
+    try { localStorage.setItem('lotteryStack.displayMode', largeDisplay ? 'large' : 'default'); } catch { /* ignore */ }
+  }, [largeDisplay]);
 
   const result = useMemo(() => computeStack(inputs, asm), [inputs, asm]);
 
@@ -288,8 +295,9 @@ export default function Home() {
     setWelcomed(false);
     setView('goals');
     setEntitiesRaw([]);
+    setLargeDisplay(false);
     try {
-      ['lotteryStack.inputs', 'lotteryStack.assumptions', 'lotteryStack.scenarios', 'lotteryStack.quizAnswers', 'lotteryStack.layout', 'lotteryStack.layoutMode', 'lotteryStack.controlMode', 'lotteryStack.entities', 'lotteryStack.drawPatterns', 'lotteryStack.scenarioNames', 'lotteryStack.welcomed', 'lotteryStack.age', 'lotteryStack.startChoices'].forEach((k) => localStorage.removeItem(k));
+      ['lotteryStack.inputs', 'lotteryStack.assumptions', 'lotteryStack.scenarios', 'lotteryStack.quizAnswers', 'lotteryStack.layout', 'lotteryStack.layoutMode', 'lotteryStack.controlMode', 'lotteryStack.entities', 'lotteryStack.drawPatterns', 'lotteryStack.scenarioNames', 'lotteryStack.displayMode', 'lotteryStack.welcomed', 'lotteryStack.age', 'lotteryStack.startChoices', 'lotteryStack.sampleLoaded'].forEach((k) => localStorage.removeItem(k));
     } catch { /* ignore */ }
     setResetKey((k) => k + 1);
   };
@@ -302,6 +310,21 @@ export default function Home() {
     return () => window.clearTimeout(t);
   }, [view, explainAt]);
 
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const { view: nextView, selector } = (event as CustomEvent<{ view: View; selector: string }>).detail;
+      setView(nextView);
+      window.setTimeout(() => {
+        const target = document.querySelector<HTMLElement>(selector);
+        target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const focusTarget = target?.matches('button, input, select, [tabindex]') ? target : target?.querySelector<HTMLElement>('button, input, select, [tabindex]');
+        focusTarget?.focus({ preventScroll: true });
+      }, 120);
+    };
+    window.addEventListener('lottery:navigate-choice', handler);
+    return () => window.removeEventListener('lottery:navigate-choice', handler);
+  }, []);
+
   const openExplain = (id?: string) => {
     if (id) {
       const el = document.getElementById(id);
@@ -309,10 +332,34 @@ export default function Home() {
     }
     setView('explain');
   };
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (welcomed) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const first = dialogRef.current?.querySelector<HTMLElement>('button');
+    const timer = window.setTimeout(() => first?.focus(), 0);
+    return () => {
+      window.clearTimeout(timer);
+      previous?.focus?.();
+    };
+  }, [welcomed]);
+
+  const handleWelcomeKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Escape') { dismissWelcome(); return; }
+    if (e.key !== 'Tab') return;
+    const items = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])') ?? [])
+      .filter((el) => !el.hasAttribute('disabled') && el.getAttribute('aria-hidden') !== 'true');
+    if (items.length === 0) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  };
 
   return (
     <ExplainNav.Provider value={openExplain}>
-    <div className="min-h-dvh">
+    <div className={`min-h-dvh ${largeDisplay ? 'display-large' : ''}`}>
       <h1 className="sr-only">Lottery Winners guide — plan tax-free income and long-term compounding after a lottery win</h1>
       <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md no-print">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 md:px-6">
@@ -391,6 +438,20 @@ export default function Home() {
               className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-[12px] font-semibold text-primary-foreground cursor-pointer"
             >
               <GraduationCap className="h-3.5 w-3.5" /> Take the tour
+            </button>
+            <button
+              onClick={() => { setView('plan'); window.setTimeout(() => document.getElementById('advisor-checklist')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120); }}
+              className="inline-flex items-center gap-1 rounded-full border border-input bg-card px-3 py-1 text-[12px] font-medium text-muted-foreground hover:border-primary hover:text-primary cursor-pointer"
+            >
+              <FileText className="h-3.5 w-3.5" /> Advisor checklist
+            </button>
+            <button
+              type="button"
+              aria-pressed={largeDisplay}
+              onClick={() => setLargeDisplay((v) => !v)}
+              className="rounded-full border border-input bg-card px-3 py-1 text-[12px] font-medium text-muted-foreground hover:border-primary hover:text-primary cursor-pointer"
+            >
+              {largeDisplay ? 'Standard text' : 'Larger text'}
             </button>
             <button
               onClick={globalReset}
@@ -491,9 +552,9 @@ export default function Home() {
       <div
         className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[hsl(25_55%_10%/0.35)] px-4 py-6 backdrop-blur-sm no-print"
         onClick={dismissWelcome}
-        onKeyDown={(e) => { if (e.key === 'Escape') dismissWelcome(); }}
+        onKeyDown={handleWelcomeKeyDown}
         tabIndex={-1}
-        ref={(el) => { el?.focus(); }}
+        ref={dialogRef}
       >
         <div className="hairline-card max-h-[90dvh] max-w-lg overflow-y-auto p-8 shadow-xl" role="dialog" aria-modal="true" aria-label="Welcome" onClick={(e) => e.stopPropagation()}>
           <div className="eyebrow"><span className="eyebrow-num">Welcome</span></div>

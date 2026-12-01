@@ -46,7 +46,10 @@ export default function Tour({ active, setView, onClose }: Props) {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     }, 250);
-    return () => window.clearTimeout(t);
+    return () => {
+      window.clearTimeout(t);
+      document.querySelectorAll('.tour-highlight').forEach((el) => el.classList.remove('tour-highlight'));
+    };
   }, [active, idx, setView]);
 
   useEffect(() => {
