@@ -3,6 +3,7 @@ import { computeStack, fmt, fmtCompact, HORIZON, type Assumptions, type Inputs }
 import { STATES } from '../lib/taxdata';
 import { Chips, Stat } from '../components/widgets';
 import { TaxBreakdown, type ScenarioSlot } from './CalculatorView';
+import { ADMIN_PRESETS, adminTotal } from '../lib/fees';
 
 interface Props {
   inputs: Inputs;
@@ -43,6 +44,12 @@ export default function GoalsView({ inputs, setInputs, asm, saveScenario, onAppl
 
   const choose = <K extends keyof Choices>(key: K, value: Choices[K]) => setChoices((prev) => ({ ...prev, [key]: value }));
   const setNum = (key: 'amount' | 'spend' | 'entity4' | 'ppliFee', value: number) => setInputs((prev) => ({ ...prev, [key]: value }));
+  const applyAdminMode = (mode: Inputs['adminFeeMode']) => {
+    const items = mode === 'basic' || mode === 'full' || mode === 'complex'
+      ? ADMIN_PRESETS[mode].items
+      : { trustee: 0, cpa: 0, legal: 0, entity: 0, reporting: 0 };
+    setInputs((prev) => ({ ...prev, adminFeeMode: mode, adminFeeItems: items, annualAdmin: mode === 'basic' || mode === 'full' || mode === 'complex' ? adminTotal(items) : 0 }));
+  };
   const taxResult = useMemo(() => computeStack(inputs, asm), [inputs, asm]);
 
   const candidateInputs = useMemo<Inputs>(() => {
@@ -197,6 +204,19 @@ export default function GoalsView({ inputs, setInputs, asm, saveScenario, onAppl
       </StartSection>
 
       <StartSection step="4" title="Review the starting plan" purpose="This is a preview only. Your current plan does not change until you deliberately apply it.">
+        <div className="hairline-card p-5">
+          <label className="block text-sm font-medium">Annual-cost scenario
+            <select aria-label="Annual-cost scenario" value={candidateInputs.adminFeeMode} onChange={(e) => applyAdminMode(e.target.value as Inputs['adminFeeMode'])} className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-normal">
+              <option value="unset">Not selected</option>
+              <option value="none">Deliberately model $0 annual administration costs</option>
+              <option value="basic">Basic domestic administration — $15,000/yr</option>
+              <option value="full">Full domestic trust structure — $25,000/yr</option>
+              <option value="complex">Complex or multiple entities — $50,000/yr</option>
+              <option value="custom">Build my own itemized estimate in Fine-tune</option>
+            </select>
+          </label>
+          <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">Choose a scenario or explicitly model $0. Nothing is selected for you.</p>
+        </div>
         <div data-tour="result" className="hairline-card p-5">
           {!complete ? (
             <div>
