@@ -17,7 +17,7 @@ export function Tip({ text, more, children }: { text: string; more?: string; chi
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent className="max-w-[260px] text-left text-[13px] leading-relaxed" side="top">
+      <TooltipContent className="max-w-[min(260px,calc(100vw-2rem))] text-left text-[13px] leading-relaxed" side="top">
         {text}
         <MoreLink more={more} />
       </TooltipContent>
@@ -53,7 +53,7 @@ export function Explainer({ text, more }: { text: string; more?: string }) {
           <Info className="h-4 w-4" />
         </button>
       </TooltipTrigger>
-      <TooltipContent className="max-w-[400px] whitespace-pre-line text-sm leading-relaxed" side="top">
+      <TooltipContent className="max-w-[min(400px,calc(100vw-2rem))] whitespace-pre-line text-sm leading-relaxed" side="top">
         {text}
         <MoreLink more={more} />
       </TooltipContent>

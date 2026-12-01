@@ -28,20 +28,20 @@ const JPM_DETAIL_URL = 'https://www.jpmorgan.com/insights/markets-and-economy/to
 
 export const ASSUMPTION_SOURCES: AssumptionSource[] = [
   {
-    key: 'muniYield', label: 'Muni yield', editable: true,
+    key: 'muniYield', label: 'Municipal bond yield', editable: true,
     basis: 'A conservative 4.0% ladder assumption. Dated AAA market tables showed a 3.40% 10-year and 4.85% 30-year yield; the model rounds below the 10–30-year range rather than treating any bond as guaranteed.',
     asOf: 'Market table dated November 23, 2026',
     links: [{ label: 'FMS Bonds AAA municipal market yields', url: 'https://www.fmsbonds.com/market-yields/' }],
   },
   {
     key: 'ppliGrowth', label: 'Policy growth before charges', editable: true,
-    basis: 'Uses the 6.7% U.S. large-cap long-term forecast as a public equity proxy. Actual insurance-dedicated funds, carrier charges, and policy results will differ.',
+    basis: 'Uses the 6.7% U.S. large-cap long-term forecast as a public equity proxy. Actual insurance-dedicated funds, insurance company charges, and policy results will differ.',
     asOf: '2026 Long-Term Capital Market Assumptions, 10–15-year horizon',
     links: [{ label: 'J.P. Morgan 2026 LTCMA', url: JPM_URL }],
   },
   {
-    key: 'ppliDraw', label: 'Policy draw capacity', editable: true,
-    basis: 'A planner modeling choice, not an external quote. The 4.5% rate sits below expected growth, but real withdrawals, loans, interest, charges, MEC status, and lapse risk require a carrier illustration and professional review.',
+    key: 'ppliDraw', label: 'Policy yearly withdrawal rate', editable: true,
+    basis: 'A planner modeling choice, not an external quote. The 4.5% rate sits below expected growth, but real withdrawals, loans, interest, charges, modified endowment contract (MEC) status, and lapse risk require an insurance company illustration and professional review.',
     asOf: 'Model convention reviewed November 24, 2026',
     links: [],
   },
@@ -52,7 +52,7 @@ export const ASSUMPTION_SOURCES: AssumptionSource[] = [
     links: [{ label: 'J.P. Morgan 2026 LTCMA', url: JPM_URL }],
   },
   {
-    key: 'eqDraw', label: 'Equity draw capacity', editable: true,
+    key: 'eqDraw', label: 'Stock yearly withdrawal rate', editable: true,
     basis: 'A planner modeling choice, not an external quote. The 3.5% rate is below expected growth and assumes basis management, loss harvesting, and/or borrowing. It is not a promise that every withdrawal will be tax-free.',
     asOf: 'Model convention reviewed November 24, 2026',
     links: [],

@@ -30,11 +30,11 @@ const LOG_ANCHORS = [1_000, 10_000, 100_000, 1_000_000, 10_000_000, 100_000_000,
 
 function PurposeText({ purpose }: { purpose: Purpose }) {
   const text = {
-    prize: 'What: the starting lottery cash. Why: it determines tax and the after-tax pool. Impact: changing it updates tax, invested core, and every projection.',
-    spend: 'What: cash you want to take each year. Why: it drives sustainability. Impact: a higher draw means more cash now but less compounding and possibly an earlier shortfall.',
-    purchase: 'What: cash reserved for a purchase. Why: it changes what remains invested. Impact: reserving now reduces the core immediately; a later draw changes only that year.',
-    event: 'What: a one-time withdrawal. Why: it explains an unusual spending year. Impact: it changes that year’s draw and may reduce every later balance.',
-    legacy: 'What: the amount you want left at the end. Why: it balances spending now against money left behind. Impact: a lower target allows a larger draw; a higher target usually requires a smaller one.',
+    prize: 'What: the starting lottery cash. Why: it determines tax and the after-tax amount. Impact: changing it updates tax, invested amount, and every projection.',
+    spend: 'What: cash you want to take each year. Why: it affects how long the money can last. Impact: a higher withdrawal means more cash now but less compounding and possibly an earlier shortfall.',
+    purchase: 'What: cash reserved for a purchase. Why: it changes what remains invested. Impact: reserving now reduces the invested amount immediately; a later withdrawal changes only that year.',
+    event: 'What: a one-time withdrawal. Why: it explains an unusual spending year. Impact: it changes that year’s withdrawal and may reduce every later balance.',
+    legacy: 'What: the amount you want left at the end. Why: it balances spending now against money left behind. Impact: a lower target allows a larger yearly withdrawal; a higher target usually requires a smaller one.',
   } as const;
   return <p className="text-[12.5px] leading-relaxed text-muted-foreground">{text[purpose]}</p>;
 }
