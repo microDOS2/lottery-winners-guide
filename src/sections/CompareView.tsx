@@ -99,10 +99,12 @@ export default function CompareView({ scenarios, asm, onUse, onDelete }: Props) 
   const fitScores = useMemo(() => {
     try {
       const choices = JSON.parse(localStorage.getItem('lotteryStack.startChoices') ?? 'null');
-      if (!choices?.risk || !choices?.legacy || saved.length === 0) return null;
-      return scoreAll(saved.map((s) => ({ letter: s.letter, inputs: s.inputs })), profileFromStartChoices(choices), asm);
+      if (!choices?.risk || !choices?.legacy) return null;
+      const complete = withResults.filter((s) => s.result.missing.length === 0);
+      if (complete.length === 0) return null;
+      return scoreAll(complete.map((s) => ({ letter: s.letter, inputs: s.inputs })), profileFromStartChoices(choices), asm);
     } catch { return null; }
-  }, [saved, asm]);
+  }, [withResults, asm]);
   const bestFit = fitScores?.[0];
   const [names, setNames] = useState<Record<string, string>>(() => {
     try { return JSON.parse(localStorage.getItem('lotteryStack.scenarioNames') ?? '{}'); } catch { return {}; }

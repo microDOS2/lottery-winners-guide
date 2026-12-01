@@ -80,6 +80,7 @@ export default function GoalsView({ inputs, setInputs, asm, saveScenario, onAppl
     !inputs.state ? 'your current state' : null,
     !spendTouched ? 'your yearly spending choice' : null,
     !choices.risk ? 'your market-comfort choice' : null,
+    candidateInputs.adminFeeMode === 'unset' ? 'an annual-cost scenario' : null,
     inputs.mode === 'manual' && inputs.manual.a + inputs.manual.b + inputs.manual.c <= 0 ? 'your investment mix' : null,
     !choices.purchase ? 'your purchase-timing choice' : null,
     choices.purchase === 'now' && inputs.entity4 <= 0 ? 'the year-1 purchase amount' : null,
