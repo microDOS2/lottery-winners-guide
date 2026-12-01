@@ -199,8 +199,8 @@ export default function CompareView({ scenarios, asm, onUse, onDelete }: Props) 
                   ['Spending target', (s: ScenarioWithResult) => fmtCompact(s.inputs.spend)],
                   ['Withdrawal style', (s: ScenarioWithResult) => s.inputs.flatDraw ? 'Flat' : 'Grows with prices'],
                   ['Residency', (s: ScenarioWithResult) => residencyLabel(s.inputs)],
-                  ['Income dial (0 = growth, 100 = income)', (s) => String(s.inputs.dial)],
-                  ['Split: bonds / insurance / stocks', (s) => `${Math.round(s.result.weights.a * 100)} / ${Math.round(s.result.weights.b * 100)} / ${Math.round(s.result.weights.c * 100)}`],
+                  ['Income dial (0 = growth, 100 = income)', (s: ScenarioWithResult) => String(s.inputs.dial)],
+                  ['Split: bonds / insurance / stocks', (s: ScenarioWithResult) => `${Math.round(s.result.weights.a * 100)} / ${Math.round(s.result.weights.b * 100)} / ${Math.round(s.result.weights.c * 100)}`],
                 ] as const).map(([label, fn]) => (
                   <tr key={label} className="border-t border-border/60"><td className="py-2 pr-4 font-sans text-muted-foreground">{label}</td>{selectedResults.map((s) => <td key={s.letter} className="py-2 pr-4 text-right">{fn(s)}</td>)}{rightScenario && <td className="py-2 pr-4 text-right">{fn(rightScenario) === fn(leftScenario!) ? 'Same' : 'Changed'}</td>}</tr>
                 ))}

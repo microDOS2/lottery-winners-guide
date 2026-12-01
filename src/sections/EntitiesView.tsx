@@ -154,10 +154,7 @@ export default function EntitiesView({ entities, setEntities, inputs, result, se
       />
 
       <div className="rounded-md bg-secondary p-4 text-sm leading-relaxed text-muted-foreground">
-        <div className="flex items-start gap-3"><Network className="mt-0.5 h-5 w-5 shrink-0 text-primary" /><div><strong className="text-foreground">Recommended pattern:</strong> use a holding company for ownership and separate subsidiaries for different risks.<pre className="mt-2 whitespace-pre-wrap font-mono text-[12.5px] text-foreground/80">{`Holding LLC
-├── Operating Business LLC
-├── Rental Property LLC
-└── Boat or Vehicle LLC`}</pre></div></div>
+        <div className="flex items-start gap-3"><Network className="mt-0.5 h-5 w-5 shrink-0 text-primary" /><div><strong className="text-foreground">Recommended pattern:</strong> use a holding company for ownership and separate subsidiaries for different risks.<pre className="mt-2 whitespace-pre-wrap font-mono text-[12.5px] text-foreground/80">{`Holding LLC\n├── Operating Business LLC\n├── Rental Property LLC\n└── Boat or Vehicle LLC`}</pre></div></div>
       </div>
 
       <div className="hairline-card p-5">
