@@ -11,7 +11,7 @@
     --card-foreground: 25 55% 10%;
     --popover: 40 60% 99%;
     --popover-foreground: 25 55% 10%;
-    --primary: 13 62% 48%;           /* deeper coral #C8472F for AA contrast */
+    --primary: 13 62% 45%;           /* deeper coral for AA contrast on cream */
     --primary-foreground: 40 60% 98%;
     --secondary: 36 33% 93%;         /* deeper cream #F6F1EA */
     --secondary-foreground: 25 55% 12%;
@@ -145,4 +145,21 @@ td, th { padding: 0.5rem 0.6rem; }
   border-radius: 10px;
   box-shadow: 0 0 0 10px hsl(var(--accent));
   transition: outline 0.2s ease-out;
+}
+
+
+html {
+  scroll-padding-top: 9rem;
+}
+
+.display-large {
+  font-size: 112%;
+}
+
+.display-large button,
+.display-large [role="button"],
+.display-large input,
+.display-large select {
+  min-height: 44px;
+  min-width: 44px;
 }

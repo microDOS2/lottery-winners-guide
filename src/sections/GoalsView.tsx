@@ -36,7 +36,7 @@ function loadChoices(): Choices {
 export default function GoalsView({ inputs, setInputs, asm, saveScenario, onApplyScenario, onCompareScenario, onStartOver, onOpenLibrary }: Props) {
   const [choices, setChoices] = useState<Choices>(loadChoices);
   const [spendTouched, setSpendTouched] = useState(inputs.spend > 0);
-  const [isSample] = useState(() => inputs.amount === 100_000_000 && localStorage.getItem('lotteryStack.age') === '55');
+  const [isSample] = useState(() => localStorage.getItem('lotteryStack.sampleLoaded') === '1');
 
   useEffect(() => {
     try { localStorage.setItem('lotteryStack.startChoices', JSON.stringify(choices)); } catch { /* ignore */ }

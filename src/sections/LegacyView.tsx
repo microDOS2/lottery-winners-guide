@@ -149,9 +149,9 @@ export default function LegacyView({ inputs, asm }: Props) {
         )}
 
         <p className="mt-4 rounded-md border border-input bg-card px-3 py-2.5 text-[15px] font-medium leading-snug">
-          Gifting early beats gifting late because the growth matters most: a gift made in year 1 spends 25 years
-          compounding outside your estate, and every dollar of that growth escapes the 40% estate tax — the same
-          gift made in year 20 barely gets started.
+          Gifting early beats gifting late because the growth matters most: a properly structured gift made in year 1 spends 25 years
+          compounding outside your taxable estate. That growth may reduce the estate subject to the 40% rate — the same
+          gift made in year 20 has much less time to grow.
         </p>
       </div>
 
@@ -193,8 +193,8 @@ export default function LegacyView({ inputs, asm }: Props) {
           </Field>
         </div>
 
-        {giftAmount === undefined || assetType === null ? (
-          <p className="mt-4 rounded-md bg-accent px-3 py-2 text-sm text-accent-foreground">Enter a gift amount and select its type. No gift or deduction result is assumed for you.</p>
+        {giftAmount === undefined || assetType === null || !inputs.filing ? (
+          <p className="mt-4 rounded-md bg-accent px-3 py-2 text-sm text-accent-foreground">Enter a gift amount, select its type, and choose a filing status. No gift or deduction result is assumed for you.</p>
         ) : (
           <>
             <p className="mt-4 rounded-md border border-input bg-card px-3 py-2.5 text-[15px] font-medium leading-snug">

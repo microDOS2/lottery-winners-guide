@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { STATES } from '../lib/taxdata';
 import {
-  fmt, fmtCompact, pct, PPLI_QP_MIN, HORIZON, solveSpendForTarget, SLEEVE_MATH, SLEEVE_PCT_MAX,
+  fmt, fmtCompact, pct, PPLI_QP_MIN, HORIZON, solveSpendForTarget, SLEEVE_MATH, SLEEVE_PCT_MAX, AVG_PPLI_FEE_RATE,
   type Inputs, type Assumptions, type StackResult,
 } from '../lib/calc';
 import { Stat, Field, SectionTitle, Tip, Explainer, Limit, Chips } from '../components/widgets';
@@ -9,6 +9,7 @@ import { downloadPlan } from '../lib/download';
 import AssumptionsPanel from '../components/AssumptionsPanel';
 import ReportsPanel from '../components/ReportsPanel';
 import DashboardOptions from '../components/DashboardOptions';
+import PlanHealth from '../components/PlanHealth';
 import AmountControl from '../components/AmountControl';
 import { loadControlMode, loadLayoutMode, type ControlMode, type LayoutMode } from '../lib/options';
 import { GoalFirstPanel, MobileSummaryPanel, ScenarioFirstPanel, TimelineEventsPanel, WorkspaceNav } from '../components/DashboardPanels';
@@ -24,6 +25,7 @@ import PRPanel from './PRPanel';
 import { Slider } from '@/components/ui/slider';
 import { AlertTriangle, Link2, Check, RotateCcw, Settings2, ArrowUp, ArrowDown } from 'lucide-react';
 import { ADMIN_LINES, ADMIN_PRESETS, adminTotal, type AdminItems } from '../lib/fees';
+import FeeComparisonNote from '../components/FeeComparisonNote';
 
 export interface ScenarioSlot {
   name: string;
@@ -173,14 +175,14 @@ export default function CalculatorView(p: Props) {
         <div className="hairline-card space-y-4 p-5 no-print">
           <div className="flex items-center justify-between"><h3 className="font-display text-lg font-semibold">Your numbers</h3><Tip text="Clears the prize and resets every input to the start."><button onClick={() => { setReserveNowSelected(false); p.resetAll(); }} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary cursor-pointer"><RotateCcw className="h-3 w-3" /> Reset</button></Tip></div>
           <Field label="Where you live now" tip="The state that taxes the prize, and future income if you stay." more="move" help="Sets the state tax on the prize — and on future income if you stay.">
-            <select className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm" value={inp.state} onChange={(e) => set('state', e.target.value)}>{STATES.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}</select>
+            <select data-choice="state" className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm" value={inp.state} onChange={(e) => set('state', e.target.value)}>{STATES.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}</select>
           </Field>
           {st.code === 'CA' && <p className="text-[13px] leading-snug text-muted-foreground">State tax is $0 only for a California Lottery prize bought in California. An out-of-state ticket is taxed, and later investment income is still taxed.</p>}
           <div data-tour="amount"><Field label="Prize amount ($)" tip="The cash option, or what is left if tax is already paid. Not the advertised jackpot." more="assumptions" help={inp.basis === 'gross' ? 'The cash amount before tax.' : 'Money already in hand after tax.'}>
             <AmountControl label="Prize amount ($)" value={inp.amount} onChange={(v) => set('amount', v)} totalMoney={r.core} mode={controlMode} purpose="prize" chips={[{ label: '$5M', value: 5000000 }, { label: '$18M', value: 18000000 }, { label: '$100M', value: 100000000 }]} hint="Examples only. Type the gross cash option or the net amount, matching Before/After tax." />
           </Field></div>
-          <div className="flex gap-2">{(['gross', 'net'] as const).map((b) => <Tip key={b} text={b === 'gross' ? 'The number is the cash option before tax. The calculator subtracts tax.' : 'The number is money you already have. Tax is not subtracted again.'} more="assumptions"><button onClick={() => set('basis', b)} className={`flex-1 rounded-md border px-3 py-2 text-sm cursor-pointer ${inp.basis === b ? 'border-primary bg-accent text-accent-foreground font-medium' : 'border-input bg-card text-muted-foreground'}`}>{b === 'gross' ? 'Before tax' : 'After tax'}</button></Tip>)}</div>
-          <Field label="Filing status" help="Used only for the federal estimate on the prize."><select className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm" value={inp.filing} onChange={(e) => set('filing', e.target.value as Inputs['filing'])}><option value="">Not selected</option><option value="single">Single</option><option value="mfj">Married filing jointly</option></select></Field>
+          <div className="flex gap-2" data-choice="basis">{(['gross', 'net'] as const).map((b) => <Tip key={b} text={b === 'gross' ? 'The number is the cash option before tax. The calculator subtracts tax.' : 'The number is money you already have. Tax is not subtracted again.'} more="assumptions"><button onClick={() => set('basis', b)} className={`flex-1 rounded-md border px-3 py-2 text-sm cursor-pointer ${inp.basis === b ? 'border-primary bg-accent text-accent-foreground font-medium' : 'border-input bg-card text-muted-foreground'}`}>{b === 'gross' ? 'Before tax' : 'After tax'}</button></Tip>)}</div>
+          <Field label="Filing status" help="Used only for the federal estimate on the prize."><select data-choice="filing" className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm" value={inp.filing} onChange={(e) => set('filing', e.target.value as Inputs['filing'])}><option value="">Not selected</option><option value="single">Single</option><option value="mfj">Married filing jointly</option></select></Field>
           <Field label="Debt to pay before investing ($)" tip="Subtracted after tax and before anything is invested. Zero subtracts nothing. It does not change the tax." more="not-included" help="The exact amount. If it is larger than the cash left after tax, only the cash left is subtracted."><input type="number" className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-num" value={inp.debt || ''} min={0} step={1} onChange={(e) => set('debt', +e.target.value || 0)} /></Field>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -228,7 +230,7 @@ export default function CalculatorView(p: Props) {
           <div className="flex items-center justify-between rounded-md bg-secondary px-3 py-2"><span className="text-[14px]">Manual allocation</span><button title={inp.mode === 'manual' ? 'You are setting the split yourself. Click to let the slider set it.' : 'The slider sets the split. Click to set your own mix.'} onClick={() => set('mode', inp.mode === 'manual' ? 'balanced' : 'manual')} className={`rounded-full px-3 py-1 text-sm font-medium cursor-pointer ${inp.mode === 'manual' ? 'bg-primary text-primary-foreground' : 'bg-card border border-input text-muted-foreground'}`}>{inp.mode === 'manual' ? 'On' : 'Off'}</button></div>
           {inp.mode === 'manual' && <ManualAlloc inputs={inp} setInputs={p.setInputs} />}
           <div className="rounded-md border border-input p-3"><div className="text-[13px] font-medium">Optional residency change</div><p className="mt-1 text-[12.5px] leading-snug text-muted-foreground">No special residency plan is assumed unless you choose one. The prize itself is still taxed where you claimed it.</p><select className="mt-2 w-full rounded-md border border-input bg-card px-3 py-2 text-sm" value={inp.residency} onChange={(e) => set('residency', e.target.value as Inputs['residency'])}><option value="none">No special residency plan</option><option value="stay">Stay put in {st.name}</option><option value="second">Second home + domicile in {tg.name} (&lt;183 days)</option><option value="move">Full move to {tg.name}</option><option value="pr">Move to Puerto Rico (Act 60 decree)</option></select>
-            {(inp.residency === 'second' || inp.residency === 'move') && <><Field label="State you might move to" help="This changes the modeled future state tax cost, not the tax on the original prize. No destination is assumed until you choose one."><select className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm" value={inp.target} onChange={(e) => set('target', e.target.value)}>{STATES.map((s) => <option key={s.code} value={s.code}>{s.name}{s.noTax && s.code ? ' — 0% tax' : ''}</option>)}</select></Field>{!inp.target && <p className="mt-2 rounded-md bg-accent px-3 py-2 text-[13px] text-accent-foreground">Select a state to model this option. No destination is assumed.</p>}</>}
+            {(inp.residency === 'second' || inp.residency === 'move') && <><Field label="State you might move to" help="This changes the modeled future state tax cost, not the tax on the original prize. No destination is assumed until you choose one."><select data-choice="target" className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm" value={inp.target} onChange={(e) => set('target', e.target.value)}>{STATES.map((s) => <option key={s.code} value={s.code}>{s.name}{s.noTax && s.code ? ' — 0% tax' : ''}</option>)}</select></Field>{!inp.target && <p className="mt-2 rounded-md bg-accent px-3 py-2 text-[13px] text-accent-foreground">Select a state to model this option. No destination is assumed.</p>}</>}
           </div>
           <div className="rounded-md border border-input p-3"><div className="flex items-center justify-between gap-2"><div className="text-[13px] font-medium">Optional strategy</div><button type="button" onClick={p.onOpenLibrary} className="text-[12.5px] text-primary hover:underline cursor-pointer">Strategy library</button></div>{!inp.sleeve ? <p className="mt-1 text-[12.5px] leading-snug text-muted-foreground">None. One extra strategy at a time—choosing another replaces it. Opportunity Zone (OZ), qualified small business stock (QSBS), and real estate can change the projection; other entries are explanatory.</p> : <SleeveCard inp={inp} setInputs={p.setInputs} amount={r.sleeveAmount} />}</div>
         </div>
@@ -366,7 +368,7 @@ export function AnnualFeePlanner({ inp, setInputs }: { inp: Inputs; setInputs: P
       <h3 className="font-display text-lg font-semibold">Yearly trustee, tax, legal, and entity costs</h3>
       <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Choose a planning allowance or build your own. These are not provider quotes. They exclude one-time setup costs and the separate insurance-policy charge.</p>
       <label className="mt-3 block text-sm font-medium">Annual-cost scenario
-        <select className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-normal" value={mode} onChange={(e) => applyMode(e.target.value as AdminMode)}>
+        <select data-choice="admin-fee" className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-normal" value={mode} onChange={(e) => applyMode(e.target.value as AdminMode)}>
           <option value="unset">Not selected — choose a cost scenario</option>
           <option value="none">Deliberately model $0 annual administration costs</option>
           <option value="basic">Basic domestic administration — $15,000/yr</option>
@@ -376,6 +378,7 @@ export function AnnualFeePlanner({ inp, setInputs }: { inp: Inputs; setInputs: P
         </select>
       </label>
       {mode !== 'none' && mode !== 'unset' && <dl className="mt-4 divide-y divide-border/60">{ADMIN_LINES.map(([key, label]) => <div key={key} className="flex items-center justify-between gap-4 py-2.5"><dt className="text-sm text-muted-foreground">{label}</dt><dd className="shrink-0 text-right font-num text-sm">{mode === 'custom' ? <input aria-label={label} type="number" min={0} step={500} value={savedItems[key] || ''} onChange={(e) => updateItem(key, +e.target.value)} className="w-32 rounded-md border border-input bg-card px-2 py-1 text-right" /> : fmt(displayedItems[key])}</dd></div>)}<div className="flex flex-col gap-1 py-3 font-semibold sm:flex-row sm:items-center sm:justify-between"><dt>Total included each year</dt><dd className="whitespace-nowrap font-num">{fmt(inp.annualAdmin)}</dd></div></dl>}
+      {(mode === 'basic' || mode === 'full' || mode === 'complex' || mode === 'custom') && <FeeComparisonNote actual={inp.annualAdmin} allowance={mode === 'custom' ? adminTotal(ADMIN_PRESETS.basic.items) : adminTotal(ADMIN_PRESETS[mode].items)} label="basic planning allowance" />}
       {mode === 'unset' && <p className="mt-3 rounded-md bg-accent px-3 py-2 text-sm text-accent-foreground">No annual-cost scenario is selected. Choose $0 deliberately or select an allowance; the projection is not complete until you decide.</p>}
       {mode === 'none' && <p className="mt-3 rounded-md bg-accent px-3 py-2 text-sm text-accent-foreground">You deliberately chose $0. The projection excludes trustee, tax, legal, and entity-maintenance costs.</p>}
       <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">The total shown is the exact amount used in the projection. Fixed-dollar annual costs rise with the inflation assumption. Foreign structures and multi-jurisdiction filings can cost substantially more; replace these allowances with real quotes when you have them.</p>
@@ -409,7 +412,7 @@ export function InsuranceChargePlanner({ inp, r, setInputs }: { inp: Inputs; r: 
       <h3 className="font-display text-lg font-semibold">Insurance policy charge</h3>
       <p className="mt-1 text-sm leading-relaxed text-muted-foreground">This is the insurance company’s yearly policy charge. It is separate from trustee, attorney, certified public accountant (CPA), and limited liability company (LLC) costs. If you do not have a quote, choose a planning scenario or deliberately model $0.</p>
       <label className="mt-3 block text-sm font-medium">How should the model handle this charge?
-        <select className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-normal" value={mode} onChange={(e) => applyMode(e.target.value as 'unset' | 'none' | 'rate' | 'fixed')}>
+        <select data-choice="ppli-fee" className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-normal" value={mode} onChange={(e) => applyMode(e.target.value as 'unset' | 'none' | 'rate' | 'fixed')}>
           <option value="unset">Not selected — choose a charge scenario</option><option value="none">Deliberately model $0 insurance charges</option><option value="rate">Percentage of the policy each year</option><option value="fixed">Fixed dollar amount from my quote</option>
         </select>
       </label>
@@ -418,6 +421,7 @@ export function InsuranceChargePlanner({ inp, r, setInputs }: { inp: Inputs; r: 
       {mode === 'rate' && rate <= 0 && <p className="mt-3 rounded-md bg-accent px-3 py-2 text-sm text-accent-foreground">Choose a percentage or enter a custom rate. No default insurance rate is applied for you.</p>}
       {mode === 'none' && <p className="mt-3 rounded-md bg-accent px-3 py-2 text-sm text-accent-foreground">You deliberately chose $0 insurance charges. An active policy is not free, so confirm this is intentional before relying on the projection.</p>}
       {mode === 'unset' && <p className="mt-3 rounded-md bg-accent px-3 py-2 text-sm text-accent-foreground">No insurance-charge scenario is selected. Choose a rate, a quote, or deliberately model $0; the projection is not complete until you decide.</p>}
+      {(mode === 'rate' || mode === 'fixed') && <FeeComparisonNote actual={yearlyCharge} allowance={r.ppli * AVG_PPLI_FEE_RATE} label="0.8% reference planning charge" />}
       {mode !== 'unset' && <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">Modeled charge now: <span className="font-num font-semibold">{fmt(Math.round(yearlyCharge))}/yr</span>. A percentage follows each year’s projected policy balance; a fixed-dollar quote rises with inflation. Explicit $0 always remains $0.</p>}
     </div>
   );
@@ -430,7 +434,7 @@ function ManualAlloc({ inputs, setInputs }: { inputs: Inputs; setInputs: Props['
   const m = inputs.manual;
   const sum = Math.round((m.a + m.b + m.c) * 100);
   return (
-    <div className="space-y-3 rounded-md bg-secondary p-3">
+    <div className="space-y-3 rounded-md bg-secondary p-3" data-choice="investment-mix">
       {([
         ['a', 'Bonds', m.a],
         ['b', 'Insurance policy', m.b],
@@ -558,13 +562,17 @@ function OutcomeStrip({ inp, r }: { inp: Inputs; r: StackResult }) {
     ['First shortfall', cashReady ? (r.depletedYear ? `Year ${r.depletedYear}` : 'None') : 'Incomplete choices'],
   ];
   return (
-    <div className="sticky top-0 z-20 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border shadow-sm sm:grid-cols-3 xl:grid-cols-6" data-testid="outcome-strip">
-      {items.map(([label, value]) => (
-        <div key={label} className="bg-card px-3 py-3">
-          <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
-          <div className={`mt-0.5 whitespace-nowrap font-num text-lg font-semibold ${label === 'First shortfall' && r.depletedYear ? 'text-destructive' : ''}`}>{value}</div>
-        </div>
-      ))}
+    <div>
+      <div className="sticky top-0 z-20 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border shadow-sm sm:grid-cols-3 xl:grid-cols-6" data-testid="outcome-strip">
+        {items.map(([label, value]) => (
+          <div key={label} className="bg-card px-3 py-3">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
+            <div className={`mt-0.5 whitespace-nowrap font-num text-lg font-semibold ${label === 'First shortfall' && r.depletedYear ? 'text-destructive' : ''}`}>{value}</div>
+          </div>
+        ))}
+      </div>
+      {cashReady && r.capacity > 0 && <p className="mt-2 text-[12.5px] text-muted-foreground">About <strong className="font-num">{fmtCompact(r.capacity / 12)}</strong> per month in today’s dollars. This is an estimate, not a required withdrawal.</p>}
+      <PlanHealth result={r} />
     </div>
   );
 }
