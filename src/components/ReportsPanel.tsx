@@ -3,6 +3,7 @@ import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Too
 import { downloadPlan } from '../lib/download';
 import { fmt, fmtCompact, HORIZON, type Assumptions, type Inputs, type StackResult } from '../lib/calc';
 import type { ScenarioSlot } from '../sections/CalculatorView';
+import MissingChoices from './MissingChoices';
 
 interface Props {
   r: StackResult;
@@ -91,6 +92,7 @@ export default function ReportsPanel({ r, inp, asm, scenarios, allowTrend = true
         </div>
       </div>
 
+      <MissingChoices result={r} />
       <div className="mt-4 flex flex-wrap items-center gap-2" aria-label="Visible schedule columns">
         <span className="mr-1 text-[12px] font-medium text-muted-foreground">Columns:</span>
         {COLUMN_DEFS.map((c) => (

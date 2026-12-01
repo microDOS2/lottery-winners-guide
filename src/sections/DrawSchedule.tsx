@@ -59,16 +59,16 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
   const [rangeStart, setRangeStart] = useState(1);
   const [rangeEnd, setRangeEnd] = useState(HORIZON);
   const [rangeAction, setRangeAction] = useState<RangeAction>('set');
-  const [amountA, setAmountA] = useState(500000);
-  const [amountB, setAmountB] = useState(1000000);
-  const [percent, setPercent] = useState(10);
-  const [eventYear, setEventYear] = useState(2);
-  const [eventAmount, setEventAmount] = useState(2500000);
-  const [eventLabel, setEventLabel] = useState('Sailboat');
+  const [amountA, setAmountA] = useState(0);
+  const [amountB, setAmountB] = useState(0);
+  const [percent, setPercent] = useState(0);
+  const [eventYear, setEventYear] = useState(0);
+  const [eventAmount, setEventAmount] = useState(0);
+  const [eventLabel, setEventLabel] = useState('');
   const [customEvent, setCustomEvent] = useState('');
-  const [goalType, setGoalType] = useState<GoalType>('preserve');
-  const [legacyAmount, setLegacyAmount] = useState(result.core);
-  const [delayYears, setDelayYears] = useState(6);
+  const [goalType, setGoalType] = useState<GoalType | null>(null);
+  const [legacyAmount, setLegacyAmount] = useState(0);
+  const [delayYears, setDelayYears] = useState(0);
   const [patterns, setPatterns] = useState<NamedPattern[]>(loadPatterns);
   const [patternName, setPatternName] = useState('');
   const [selectedPattern, setSelectedPattern] = useState('');
@@ -140,6 +140,18 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
   };
 
   const applyRange = () => {
+    if (['set', 'ramp', 'dollars-up', 'dollars-down'].includes(rangeAction) && amountA <= 0) {
+      setNotice('Enter the amount before applying it to the selected years.');
+      return;
+    }
+    if (rangeAction === 'ramp' && amountB <= 0) {
+      setNotice('Enter both the starting and ending amounts before applying the ramp.');
+      return;
+    }
+    if (rangeAction.startsWith('percent') && percent <= 0) {
+      setNotice('Enter a percentage before applying it to the selected years.');
+      return;
+    }
     const overrides = { ...inputs.drawOverrides };
     const events = { ...(inputs.drawEvents ?? {}) };
     for (let y = lo; y <= hi; y++) {
@@ -178,8 +190,10 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
     commit({ overrides, flatDraw: inputs.flatDraw, events });
   };
   const addEvent = () => {
+    if (eventYear < 1) { setNotice('Select the year for this event first.'); return; }
+    if (eventAmount <= 0) { setNotice('Enter an amount greater than $0 for this event.'); return; }
     const label = eventLabel === 'Other event' ? customEvent.trim() : eventLabel;
-    if (!label) { setNotice('Give the event a short label so the spike is understandable.'); return; }
+    if (!label) { setNotice('Select an event type or enter a custom label so the withdrawal is understandable.'); return; }
     const overrides = { ...inputs.drawOverrides, [eventYear]: Math.max(0, Math.round(eventAmount)) };
     const events = { ...(inputs.drawEvents ?? {}), [eventYear]: label };
     commit({ overrides, flatDraw: inputs.flatDraw, events });
@@ -189,6 +203,7 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
   const goalPreview = useMemo(() => {
     const overrides: Overrides = { ...inputs.drawOverrides };
     let solved: number | null = null;
+    if (!goalType) return { overrides, solved, preview: computeStack(inputs, asm) };
     if (goalType === 'delay') {
       for (let y = 1; y < delayYears; y++) overrides[y] = 0;
     } else {
@@ -201,6 +216,9 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
   }, [goalType, delayYears, legacyAmount, inputs, asm, result.core]);
 
   const applyGoal = () => {
+    if (!goalType) { setNotice('Select a goal before using the solver.'); return; }
+    if (goalType === 'legacy' && legacyAmount <= 0) { setNotice('Enter the amount you want left before using the legacy solver.'); return; }
+    if (goalType === 'delay' && delayYears < 2) { setNotice('Select the first withdrawal year before using the delayed-start solver.'); return; }
     commit({ overrides: goalPreview.overrides, flatDraw: goalType === 'delay' ? inputs.flatDraw : true, events: { ...(inputs.drawEvents ?? {}) } });
     setNotice(goalType === 'delay' ? `Withdrawals are $0 through year ${delayYears - 1}.` : `Applied a solved withdrawal of ${fmt(goalPreview.solved ?? 0)} per year from year 2 onward.`);
   };
@@ -275,9 +293,9 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
       <div className="mt-4 rounded-md border border-input p-4">
         <h4 className="font-display text-base font-semibold">Add a one-time life event</h4>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="text-[13px] font-medium">Year<select aria-label="Event year" value={eventYear} onChange={(e) => setEventYear(+e.target.value)} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm font-normal">{Array.from({ length: HORIZON }, (_, i) => i + 1).map((y) => <option key={y} value={y}>Year {y}</option>)}</select></label>
+          <label className="text-[13px] font-medium">Year<select aria-label="Event year" value={eventYear} onChange={(e) => setEventYear(+e.target.value)} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm font-normal"><option value={0}>Not selected</option>{Array.from({ length: HORIZON }, (_, i) => i + 1).map((y) => <option key={y} value={y}>Year {y}</option>)}</select></label>
           <AmountControl label="Event amount" value={eventAmount} onChange={setEventAmount} totalMoney={result.core} mode={controlMode} purpose="event" chips={[{ label: '$500K', value: 500000 }, { label: '$2.5M', value: 2500000 }, { label: '$10M', value: 10000000 }, { label: '$100M', value: 100000000 }]} />
-          <label className="text-[13px] font-medium">Event<select aria-label="Event label" value={eventLabel} onChange={(e) => setEventLabel(e.target.value)} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm font-normal">{EVENT_PRESETS.map((label) => <option key={label}>{label}</option>)}</select></label>
+          <label className="text-[13px] font-medium">Event<select aria-label="Event label" value={eventLabel} onChange={(e) => setEventLabel(e.target.value)} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm font-normal"><option value="">Not selected</option>{EVENT_PRESETS.map((label) => <option key={label}>{label}</option>)}</select></label>
           {eventLabel === 'Other event' ? <label className="text-[13px] font-medium">Custom label<input aria-label="Custom event label" value={customEvent} onChange={(e) => setCustomEvent(e.target.value)} placeholder="e.g. Vineyard" className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm font-normal" /></label> : <div className="flex items-end"><button type="button" onClick={addEvent} className="w-full rounded-md border border-primary bg-primary/10 px-4 py-2 text-sm font-medium text-primary cursor-pointer">Add event</button></div>}
           {eventLabel === 'Other event' && <div className="flex items-end sm:col-span-2 lg:col-span-4"><button type="button" onClick={addEvent} className="rounded-md border border-primary bg-primary/10 px-4 py-2 text-sm font-medium text-primary cursor-pointer">Add event</button></div>}
         </div>
@@ -286,14 +304,14 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
       <div className="mt-4 rounded-md border border-input p-4">
         <h4 className="font-display text-base font-semibold">Goal-based solver</h4>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="text-[13px] font-medium sm:col-span-2">Goal<select aria-label="Withdrawal goal" value={goalType} onChange={(e) => setGoalType(e.target.value as GoalType)} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm font-normal"><option value="preserve">Largest flat yearly amount while keeping the original investment</option><option value="legacy">Leave a chosen legacy</option><option value="spenddown">Use up the money by year 30</option><option value="delay">Grow first, then start withdrawals</option></select></label>
+          <label className="text-[13px] font-medium sm:col-span-2">Goal<select aria-label="Withdrawal goal" value={goalType ?? ''} onChange={(e) => setGoalType(e.target.value ? e.target.value as GoalType : null)} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm font-normal"><option value="">Not selected</option><option value="preserve">Largest flat yearly amount while keeping the original investment</option><option value="legacy">Leave a chosen legacy</option><option value="spenddown">Use up the money by year 30</option><option value="delay">Grow first, then start withdrawals</option></select></label>
           {goalType === 'legacy' && <AmountControl label={`Legacy at year ${HORIZON}`} value={legacyAmount} onChange={setLegacyAmount} totalMoney={result.core} mode={controlMode} purpose="legacy" chips={[{ label: '$0', value: 0 }, { label: '$10M', value: 10000000 }, { label: '$50M', value: 50000000 }, { label: '$100M', value: 100000000 }]} />}
-          {goalType === 'delay' && <label className="text-[13px] font-medium">First withdrawal year<select aria-label="First withdrawal year" value={delayYears} onChange={(e) => setDelayYears(+e.target.value)} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm font-normal">{Array.from({ length: HORIZON - 1 }, (_, i) => i + 2).map((y) => <option key={y} value={y}>Year {y}</option>)}</select></label>}
+          {goalType === 'delay' && <label className="text-[13px] font-medium">First withdrawal year<select aria-label="First withdrawal year" value={delayYears} onChange={(e) => setDelayYears(+e.target.value)} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm font-normal"><option value={0}>Not selected</option>{Array.from({ length: HORIZON - 1 }, (_, i) => i + 2).map((y) => <option key={y} value={y}>Year {y}</option>)}</select></label>}
         </div>
         <div className="mt-3 rounded-md bg-secondary px-3 py-2 text-sm leading-relaxed">
-          {goalType === 'delay' ? <span>Preview: $0 through year {delayYears - 1}, then the starting withdrawal pattern. Ending balance: <strong>{fmtCompact(goalPreview.preview.stackEnd)}</strong>.</span> : <span>Preview: <strong>{fmt(goalPreview.solved ?? 0)}/yr</strong> from year 2 onward · ending balance <strong>{fmtCompact(goalPreview.preview.stackEnd)}</strong>{goalPreview.preview.depletedYear ? ` · runs dry around year ${goalPreview.preview.depletedYear}` : ' · no shortfall in the model'}.</span>}
+          {!goalType ? <span>Select a goal to preview a solved withdrawal schedule. No goal is applied for you.</span> : goalType === 'delay' ? <span>Preview: $0 through year {delayYears - 1}, then the starting withdrawal pattern. Ending balance: <strong>{fmtCompact(goalPreview.preview.stackEnd)}</strong>.</span> : <span>Preview: <strong>{fmt(goalPreview.solved ?? 0)}/yr</strong> from year 2 onward · ending balance <strong>{fmtCompact(goalPreview.preview.stackEnd)}</strong>{goalPreview.preview.depletedYear ? ` · runs dry around year ${goalPreview.preview.depletedYear}` : ' · no shortfall in the model'}.</span>}
         </div>
-        <button type="button" onClick={applyGoal} className="mt-3 rounded-md border border-primary bg-primary/10 px-4 py-2 text-sm font-medium text-primary cursor-pointer">Use this solved schedule</button>
+        <button type="button" disabled={!goalType} onClick={applyGoal} className="mt-3 rounded-md border border-primary bg-primary/10 px-4 py-2 text-sm font-medium text-primary disabled:opacity-40 cursor-pointer">Use this solved schedule</button>
       </div>
 
       <div className="mt-5">

@@ -81,7 +81,7 @@ const BRACKETS_MFJ: Array<[number, number]> = [
   [512450, 0.32], [768700, 0.35], [Infinity, 0.37],
 ];
 
-export const STD_DEDUCTION_2026 = { single: 16100, mfj: 32200 } as const;
+export const STD_DEDUCTION_2026 = { single: 16100, mfj: 32200, '': 0 } as const;
 
 export type Filing = keyof typeof STD_DEDUCTION_2026;
 

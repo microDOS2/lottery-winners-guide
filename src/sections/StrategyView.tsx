@@ -3,6 +3,7 @@ import { STRATEGIES, COUNSEL_NOTES, DEEP_STRATEGIES } from '../lib/content';
 import { fmt, PPLI_QP_MIN, type Assumptions, type Inputs } from '../lib/calc';
 import { COMBOS, ESTATE_EXEMPTION, describeCombo, effectOf, needsDollars, previewInputs, suggestion } from '../lib/combine';
 import { Explainer, SectionTitle, Chips } from '../components/widgets';
+import MissingChoices from '../components/MissingChoices';
 
 interface Props {
   inputs: Inputs;
@@ -261,6 +262,7 @@ export default function StrategyView({ inputs, setInputs, asm, onUse }: Props) {
         blurb="Turn on any of them. Turn on more than one. The result below is that combination. A suggested amount does nothing until you use it."
       />
 
+      <MissingChoices result={view.result} />
       <section className="hairline-card border-primary/30 p-6">
         <h2 className="font-display text-xl font-semibold">Recommended for you</h2>
         {preferredMix && (

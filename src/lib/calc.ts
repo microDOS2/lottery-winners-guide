@@ -16,7 +16,7 @@ export const pct = (n: number, digits = 1): string => `${(n * 100).toFixed(digit
 
 export type Mode = 'balanced' | 'income' | 'growth' | 'manual';
 export type Residency = 'none' | 'stay' | 'second' | 'move' | 'pr';
-export type Basis = 'gross' | 'net';
+export type Basis = 'gross' | 'net' | '';
 
 export interface Inputs {
   state: string;
@@ -31,19 +31,19 @@ export interface Inputs {
   gift: number;         // dollars you typed for a gift; nothing is taken if this is 0
   laterSpend: number;   // from year 11 on, if above 0; otherwise spend is used
   ppliFee: number;      // fixed insurance charge in dollars per year; nothing is taken if this is 0
-  ppliFeeMode?: 'none' | 'rate' | 'fixed'; // percentage of each year's policy balance, or fixed dollars
+  ppliFeeMode?: 'unset' | 'none' | 'rate' | 'fixed'; // unchosen, explicit $0, percentage of each year's policy balance, or fixed dollars
   ppliFeeRate?: number; // used only when ppliFeeMode is 'rate'
   ppliEnabled?: boolean; // false removes the insurance wrapper and reallocates its share to bonds/stocks
   setupCost: number;    // one-time legal/professional setup of the stack (year 1)
   annualAdmin: number;  // ongoing trustee, CPA, legal, and entity-administration fees
-  adminFeeMode?: 'none' | 'basic' | 'full' | 'complex' | 'custom';
+  adminFeeMode?: 'unset' | 'none' | 'basic' | 'full' | 'complex' | 'custom';
   adminFeeItems?: { trustee: number; cpa: number; legal: number; entity: number; reporting: number };
   mode: Mode;
   residency: Residency;
   filing: Filing;
-  prFiling: 'pre2027' | 'post2026';   // Act 38-2026: file by Dec 31 2026 → 0% to 2035; later → 4% to 2055
+  prFiling: 'pre2027' | 'post2026' | '';   // Act 38-2026 filing choice; blank means not selected
   preMoveGains: number;               // unrealized gains held before the PR move
-  preMoveWindow: 'within10' | 'after10'; // when pre-move gains are realized
+  preMoveWindow: 'within10' | 'after10' | ''; // realization window; blank means not selected
   dial: number; // 0 = max compounding, 100 = max tax-free income
   manual: { a: number; b: number; c: number }; // fractions summing to 1
   drawOverrides: Record<number, number>; // year (1-30) -> custom tax-free draw; overrides the spend target
@@ -95,7 +95,7 @@ export const LEGACY_ASSUMPTIONS: Assumptions = {
 export const DEFAULT_INPUTS: Inputs = {
   state: '',
   target: '',
-  basis: 'gross',
+  basis: '',
   amount: 0,
   spend: 0,
   debt: 0,
@@ -105,21 +105,21 @@ export const DEFAULT_INPUTS: Inputs = {
   gift: 0,
   laterSpend: 0,
   ppliFee: 0,
-  ppliFeeMode: 'none',
-  ppliFeeRate: 0.008,
+  ppliFeeMode: 'unset',
+  ppliFeeRate: 0,
   ppliEnabled: false,
   setupCost: 0,
   annualAdmin: 0,
-  adminFeeMode: 'none',
+  adminFeeMode: 'unset',
   adminFeeItems: { trustee: 0, cpa: 0, legal: 0, entity: 0, reporting: 0 },
-  mode: 'balanced',
+  mode: 'manual',
   residency: 'none',
-  filing: 'single',
-  prFiling: 'pre2027',
+  filing: '',
+  prFiling: '',
   preMoveGains: 0,
-  preMoveWindow: 'within10',
+  preMoveWindow: '',
   dial: 50,
-  manual: { a: 0.25, b: 0.25, c: 0.5 },
+  manual: { a: 0, b: 0, c: 0 },
   drawOverrides: {},
   drawEvents: {},
   flatDraw: true,
@@ -259,6 +259,7 @@ export interface StackResult {
   baselineEnd: number;
   advantage: number;                // stackEnd - baselineEnd
   cumCash: number;
+  missing: string[];                // decision-bearing inputs that are not selected yet
 }
 
 export function computeStack(inp: Inputs, asm: Assumptions): StackResult {
@@ -266,11 +267,11 @@ export function computeStack(inp: Inputs, asm: Assumptions): StackResult {
   const std = STD_DEDUCTION_2026[inp.filing];
   const fsr = futureStateRate(inp);
   const prMode = inp.residency === 'pr';
-  const prRate = prMode ? (inp.prFiling === 'pre2027' ? 0 : 0.04) : 0;
+  const prRate = prMode && inp.prFiling ? (inp.prFiling === 'pre2027' ? 0 : 0.04) : 0;
   const prizeStateRate = st.lotteryExempt ? 0 : st.rate;
 
   let gross: number, fed: number, stx: number, withheld: number, net: number;
-  if (inp.basis === 'gross') {
+  if (inp.basis !== 'net') {
     gross = Math.max(0, inp.amount);
     withheld = 0.24 * gross + (st.wh || 0) * gross;
     fed = federalTax(gross, inp.filing);
@@ -496,12 +497,23 @@ export function computeStack(inp: Inputs, asm: Assumptions): StackResult {
   const stackEnd = projection[HORIZON - 1]?.end ?? 0;
   const baselineEnd = baseline[HORIZON - 1]?.end ?? 0;
 
-  const preMoveGainsTax = prMode
+  const preMoveGainsTax = prMode && inp.preMoveWindow
     ? inp.preMoveGains * (inp.preMoveWindow === 'within10' ? asm.ltcgRate : 0.05)
     : 0;
 
+  const missing: string[] = [];
+  if (!inp.basis) missing.push('before-or-after-tax selection');
+  if (!inp.filing) missing.push('filing status');
+  if (!inp.state) missing.push('current state');
+  if ((inp.residency === 'second' || inp.residency === 'move') && !inp.target) missing.push('destination state');
+  if (inp.mode === 'manual' && inp.manual.a + inp.manual.b + inp.manual.c <= 0) missing.push('investment mix');
+  if (prMode && !inp.prFiling) missing.push('Puerto Rico filing choice');
+  if (prMode && inp.preMoveGains > 0 && !inp.preMoveWindow) missing.push('pre-move gain window');
+  if (inp.adminFeeMode === 'unset') missing.push('annual-cost scenario');
+  if (inp.ppliEnabled !== false && inp.ppliFeeMode === 'unset') missing.push('insurance-charge scenario');
+
   return {
-    prMode, prRate, preMoveGainsTax,
+    prMode, prRate, preMoveGainsTax, missing,
     gross, fedTax: fed, stateTax: stx, withheld, net, debtPaid, housePaid, venturePaid, rentalPaid, giftPaid, yr1Reserve, core,
     weights: w, muni, ppli, equity, sleeveId: inp.sleeve ?? null, sleeveAmount,
     capacity, plannedDrawY2, reinvestY2, blendedDraw,

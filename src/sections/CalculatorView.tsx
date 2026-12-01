@@ -99,6 +99,7 @@ export default function CalculatorView(p: Props) {
   const set = <K extends keyof Inputs>(k: K, v: Inputs[K]) => p.setInputs((prev) => ({ ...prev, [k]: v }));
   const st = STATES.find((s) => s.code === inp.state)!;
   const tg = STATES.find((s) => s.code === inp.target)!;
+  const taxReady = Boolean(inp.basis && inp.filing && inp.state);
   const [solvedDraw, setSolvedDraw] = useState<number | null>(null);
 
   const applyLeaveTarget = (v: string) => {
@@ -178,12 +179,12 @@ export default function CalculatorView(p: Props) {
             <AmountControl label="Prize amount ($)" value={inp.amount} onChange={(v) => set('amount', v)} totalMoney={r.core} mode={controlMode} purpose="prize" chips={[{ label: '$5M', value: 5000000 }, { label: '$18M', value: 18000000 }, { label: '$100M', value: 100000000 }]} hint="Examples only. Type the gross cash option or the net amount, matching Before/After tax." />
           </Field></div>
           <div className="flex gap-2">{(['gross', 'net'] as const).map((b) => <Tip key={b} text={b === 'gross' ? 'The number is the cash option before tax. The calculator subtracts tax.' : 'The number is money you already have. Tax is not subtracted again.'} more="assumptions"><button onClick={() => set('basis', b)} className={`flex-1 rounded-md border px-3 py-2 text-sm cursor-pointer ${inp.basis === b ? 'border-primary bg-accent text-accent-foreground font-medium' : 'border-input bg-card text-muted-foreground'}`}>{b === 'gross' ? 'Before tax' : 'After tax'}</button></Tip>)}</div>
-          <Field label="Filing status" help="Used only for the federal estimate on the prize."><select className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm" value={inp.filing} onChange={(e) => set('filing', e.target.value as Inputs['filing'])}><option value="single">Single</option><option value="mfj">Married filing jointly</option></select></Field>
+          <Field label="Filing status" help="Used only for the federal estimate on the prize."><select className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm" value={inp.filing} onChange={(e) => set('filing', e.target.value as Inputs['filing'])}><option value="">Not selected</option><option value="single">Single</option><option value="mfj">Married filing jointly</option></select></Field>
           <Field label="Debt to pay before investing ($)" tip="Subtracted after tax and before anything is invested. Zero subtracts nothing. It does not change the tax." more="not-included" help="The exact amount. If it is larger than the cash left after tax, only the cash left is subtracted."><input type="number" className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-num" value={inp.debt || ''} min={0} step={1} onChange={(e) => set('debt', +e.target.value || 0)} /></Field>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Stat label="Federal tax on prize" tip="Federal income tax on the cash option, at 2026 rates. The line under it is the state tax." more="assumptions" value={fmtCompact(r.fedTax)} sub={`+ ${fmtCompact(r.stateTax)} state`} />
-          <Stat label="Net after-tax pool" tip="What is left after federal and state tax." more="trade" value={fmtCompact(r.net)} sub="after federal + state" tone="good" />
+          <Stat label="Federal tax on prize" tip="Federal income tax on the cash option, at 2026 rates. The line under it is the state tax." more="assumptions" value={taxReady ? fmtCompact(r.fedTax) : 'Not estimated'} sub={taxReady ? `+ ${fmtCompact(r.stateTax)} state` : 'select basis, filing status, and state'} />
+          <Stat label="Net after-tax pool" tip="What is left after federal and state tax." more="trade" value={taxReady ? fmtCompact(r.net) : 'Not estimated'} sub={taxReady ? 'after federal + state' : 'required choices are missing'} tone="good" />
         </div>
         <TaxBreakdown inp={inp} r={r} />
       </FlowSection>
@@ -226,7 +227,7 @@ export default function CalculatorView(p: Props) {
           <div className="flex items-center justify-between rounded-md bg-secondary px-3 py-2"><span className="text-[14px]">Manual allocation</span><button title={inp.mode === 'manual' ? 'You are setting the split yourself. Click to let the slider set it.' : 'The slider sets the split. Click to set your own mix.'} onClick={() => set('mode', inp.mode === 'manual' ? 'balanced' : 'manual')} className={`rounded-full px-3 py-1 text-sm font-medium cursor-pointer ${inp.mode === 'manual' ? 'bg-primary text-primary-foreground' : 'bg-card border border-input text-muted-foreground'}`}>{inp.mode === 'manual' ? 'On' : 'Off'}</button></div>
           {inp.mode === 'manual' && <ManualAlloc inputs={inp} setInputs={p.setInputs} />}
           <div className="rounded-md border border-input p-3"><div className="text-[13px] font-medium">Optional residency change</div><p className="mt-1 text-[12.5px] leading-snug text-muted-foreground">No special residency plan is assumed unless you choose one. The prize itself is still taxed where you claimed it.</p><select className="mt-2 w-full rounded-md border border-input bg-card px-3 py-2 text-sm" value={inp.residency} onChange={(e) => set('residency', e.target.value as Inputs['residency'])}><option value="none">No special residency plan</option><option value="stay">Stay put in {st.name}</option><option value="second">Second home + domicile in {tg.name} (&lt;183 days)</option><option value="move">Full move to {tg.name}</option><option value="pr">Move to Puerto Rico (Act 60 decree)</option></select>
-            {(inp.residency === 'second' || inp.residency === 'move') && <Field label="State you might move to" help="This changes the modeled future state tax cost, not the tax on the original prize."><select className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm" value={inp.target} onChange={(e) => set('target', e.target.value)}>{STATES.map((s) => <option key={s.code} value={s.code}>{s.name}{s.noTax ? ' — 0% tax' : ''}</option>)}</select></Field>}
+            {(inp.residency === 'second' || inp.residency === 'move') && <><Field label="State you might move to" help="This changes the modeled future state tax cost, not the tax on the original prize. No destination is assumed until you choose one."><select className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm" value={inp.target} onChange={(e) => set('target', e.target.value)}>{STATES.map((s) => <option key={s.code} value={s.code}>{s.name}{s.noTax && s.code ? ' — 0% tax' : ''}</option>)}</select></Field>{!inp.target && <p className="mt-2 rounded-md bg-accent px-3 py-2 text-[13px] text-accent-foreground">Select a state to model this option. No destination is assumed.</p>}</>}
           </div>
           <div className="rounded-md border border-input p-3"><div className="flex items-center justify-between gap-2"><div className="text-[13px] font-medium">Optional strategy</div><button type="button" onClick={p.onOpenLibrary} className="text-[12.5px] text-primary hover:underline cursor-pointer">Strategy library</button></div>{!inp.sleeve ? <p className="mt-1 text-[12.5px] leading-snug text-muted-foreground">None. One extra strategy at a time—choosing another replaces it. Opportunity Zone (OZ), qualified small business stock (QSBS), and real estate can change the projection; other entries are explanatory.</p> : <SleeveCard inp={inp} setInputs={p.setInputs} amount={r.sleeveAmount} />}</div>
         </div>
@@ -236,6 +237,7 @@ export default function CalculatorView(p: Props) {
           <Stat label="Insurance policy" tip="Life insurance on a person, with an investment account inside. It is not insurance for the lottery principal." more="policy" value={inp.ppliEnabled === false ? 'Not included' : fmtCompact(r.ppli)} sub={inp.ppliEnabled === false ? 'its share is split between bonds and stocks' : r.qpOk ? `${fmtCompact(r.ppli * asm.ppliDraw)}/yr estimated cash` : `under the ${fmtCompact(PPLI_QP_MIN)} minimum`} />
           <Stat label="Stocks" tip="The stock allocation and the part you can spend each year." more="stocks" value={fmtCompact(r.equity)} sub={`${fmtCompact(r.equity * asm.eqDraw)}/yr estimated cash`} />
         </div>
+        {r.missing.includes('investment mix') && <Limit>No investment mix is selected. Set at least one allocation or deliberately apply a strategy before relying on the projection.</Limit>}
         {inp.ppliEnabled !== false && <Limit>Minimum policy allocation: {fmtCompact(PPLI_QP_MIN)}. Current allocation: {fmtCompact(r.ppli)}. {r.qpOk ? 'That meets the model minimum.' : 'That is under the minimum; your entered mix was not silently erased.'}</Limit>}
         {inp.residency === 'pr' && <PRPanel inputs={inp} setInputs={p.setInputs} result={r} />}
       </FlowSection>
@@ -341,11 +343,15 @@ const ADMIN_LINES: Array<[keyof AdminItems, string]> = [
 const adminTotal = (items: AdminItems) => ADMIN_LINES.reduce((sum, [key]) => sum + Math.max(0, items[key] || 0), 0);
 
 export function AnnualFeePlanner({ inp, setInputs }: { inp: Inputs; setInputs: Props['setInputs'] }) {
-  const mode: AdminMode = inp.adminFeeMode ?? (inp.annualAdmin > 0 ? 'custom' : 'none');
+  const mode: AdminMode = inp.adminFeeMode ?? (inp.annualAdmin > 0 ? 'custom' : 'unset');
   const savedItems = { ...EMPTY_ADMIN_ITEMS, ...(inp.adminFeeItems ?? {}) };
   const displayedItems = mode === 'basic' || mode === 'full' || mode === 'complex' ? { ...ADMIN_PRESETS[mode].items, ...savedItems } : savedItems;
 
   const applyMode = (next: AdminMode) => {
+    if (next === 'unset') {
+      setInputs((prev) => ({ ...prev, adminFeeMode: 'unset', annualAdmin: 0 }));
+      return;
+    }
     if (next === 'none') {
       setInputs((prev) => ({ ...prev, adminFeeMode: 'none', annualAdmin: 0 }));
       return;
@@ -370,15 +376,17 @@ export function AnnualFeePlanner({ inp, setInputs }: { inp: Inputs; setInputs: P
       <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Choose a planning allowance or build your own. These are not provider quotes. They exclude one-time setup costs and the separate insurance-policy charge.</p>
       <label className="mt-3 block text-sm font-medium">Annual-cost scenario
         <select className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-normal" value={mode} onChange={(e) => applyMode(e.target.value as AdminMode)}>
-          <option value="none">Do not include annual administration costs — $0</option>
+          <option value="unset">Not selected — choose a cost scenario</option>
+          <option value="none">Deliberately model $0 annual administration costs</option>
           <option value="basic">Basic domestic administration — $15,000/yr</option>
           <option value="full">Full domestic trust structure — $25,000/yr</option>
           <option value="complex">Complex or multiple entities — $50,000/yr</option>
           <option value="custom">Build my own itemized estimate</option>
         </select>
       </label>
-      {mode !== 'none' && <dl className="mt-4 divide-y divide-border/60">{ADMIN_LINES.map(([key, label]) => <div key={key} className="flex items-center justify-between gap-4 py-2.5"><dt className="text-sm text-muted-foreground">{label}</dt><dd className="shrink-0 text-right font-num text-sm">{mode === 'custom' ? <input aria-label={label} type="number" min={0} step={500} value={savedItems[key] || ''} onChange={(e) => updateItem(key, +e.target.value)} className="w-32 rounded-md border border-input bg-card px-2 py-1 text-right" /> : fmt(displayedItems[key])}</dd></div>)}<div className="flex flex-col gap-1 py-3 font-semibold sm:flex-row sm:items-center sm:justify-between"><dt>Total included each year</dt><dd className="whitespace-nowrap font-num">{fmt(inp.annualAdmin)}</dd></div></dl>}
-      {inp.annualAdmin <= 0 && <p className="mt-3 rounded-md bg-accent px-3 py-2 text-sm text-accent-foreground">Your projection currently excludes trustee, tax, legal, and entity-maintenance costs.</p>}
+      {mode !== 'none' && mode !== 'unset' && <dl className="mt-4 divide-y divide-border/60">{ADMIN_LINES.map(([key, label]) => <div key={key} className="flex items-center justify-between gap-4 py-2.5"><dt className="text-sm text-muted-foreground">{label}</dt><dd className="shrink-0 text-right font-num text-sm">{mode === 'custom' ? <input aria-label={label} type="number" min={0} step={500} value={savedItems[key] || ''} onChange={(e) => updateItem(key, +e.target.value)} className="w-32 rounded-md border border-input bg-card px-2 py-1 text-right" /> : fmt(displayedItems[key])}</dd></div>)}<div className="flex flex-col gap-1 py-3 font-semibold sm:flex-row sm:items-center sm:justify-between"><dt>Total included each year</dt><dd className="whitespace-nowrap font-num">{fmt(inp.annualAdmin)}</dd></div></dl>}
+      {mode === 'unset' && <p className="mt-3 rounded-md bg-accent px-3 py-2 text-sm text-accent-foreground">No annual-cost scenario is selected. Choose $0 deliberately or select an allowance; the projection is not complete until you decide.</p>}
+      {mode === 'none' && <p className="mt-3 rounded-md bg-accent px-3 py-2 text-sm text-accent-foreground">You deliberately chose $0. The projection excludes trustee, tax, legal, and entity-maintenance costs.</p>}
       <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">The total shown is the exact amount used in the projection. Fixed-dollar annual costs rise with the inflation assumption. Foreign structures and multi-jurisdiction filings can cost substantially more; replace these allowances with real quotes when you have them.</p>
     </div>
   );
@@ -393,12 +401,13 @@ export function InsuranceChargePlanner({ inp, r, setInputs }: { inp: Inputs; r: 
       </div>
     );
   }
-  const mode = inp.ppliFeeMode ?? (inp.ppliFee > 0 ? 'fixed' : 'none');
-  const rate = inp.ppliFeeRate ?? 0.008;
+  const mode = inp.ppliFeeMode ?? (inp.ppliFee > 0 ? 'fixed' : 'unset');
+  const rate = inp.ppliFeeRate ?? 0;
   const yearlyCharge = mode === 'rate' ? r.ppli * rate : mode === 'fixed' ? inp.ppliFee : 0;
 
-  const applyMode = (next: 'none' | 'rate' | 'fixed') => {
-    if (next === 'none') setInputs((prev) => ({ ...prev, ppliFeeMode: 'none', ppliFee: 0 }));
+  const applyMode = (next: 'unset' | 'none' | 'rate' | 'fixed') => {
+    if (next === 'unset') setInputs((prev) => ({ ...prev, ppliFeeMode: 'unset', ppliFee: 0 }));
+    else if (next === 'none') setInputs((prev) => ({ ...prev, ppliFeeMode: 'none', ppliFee: 0 }));
     else if (next === 'rate') setInputs((prev) => ({ ...prev, ppliFeeMode: 'rate', ppliFeeRate: rate, ppliFee: Math.round(r.ppli * rate) }));
     else setInputs((prev) => ({ ...prev, ppliFeeMode: 'fixed', ppliFee: Math.round(mode === 'rate' ? yearlyCharge : prev.ppliFee) }));
   };
@@ -409,14 +418,16 @@ export function InsuranceChargePlanner({ inp, r, setInputs }: { inp: Inputs; r: 
       <h3 className="font-display text-lg font-semibold">Insurance policy charge</h3>
       <p className="mt-1 text-sm leading-relaxed text-muted-foreground">This is the insurance company’s yearly policy charge. It is separate from trustee, attorney, certified public accountant (CPA), and limited liability company (LLC) costs. If you do not have a quote, choose a planning scenario or deliberately model $0.</p>
       <label className="mt-3 block text-sm font-medium">How should the model handle this charge?
-        <select className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-normal" value={mode} onChange={(e) => applyMode(e.target.value as 'none' | 'rate' | 'fixed')}>
-          <option value="none">Choose a charge scenario</option><option value="rate">Percentage of the policy each year</option><option value="fixed">Fixed dollar amount from my quote</option>
+        <select className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-normal" value={mode} onChange={(e) => applyMode(e.target.value as 'unset' | 'none' | 'rate' | 'fixed')}>
+          <option value="unset">Not selected — choose a charge scenario</option><option value="none">Deliberately model $0 insurance charges</option><option value="rate">Percentage of the policy each year</option><option value="fixed">Fixed dollar amount from my quote</option>
         </select>
       </label>
       {mode === 'rate' && <div className="mt-3 space-y-3"><div className="flex flex-wrap gap-2">{[0.005, 0.008, 0.012].map((v) => <button key={v} type="button" onClick={() => setRate(v)} className={`rounded-full border px-3 py-1.5 text-sm cursor-pointer ${rate === v ? 'border-primary bg-accent font-medium' : 'border-input text-muted-foreground'}`}>{pct(v)} planning scenario</button>)}</div><label className="block text-sm text-muted-foreground">Custom percentage per year<div className="mt-1 flex items-center gap-2"><input aria-label="Custom insurance charge percentage" type="number" min={0} step={0.05} value={+(rate * 100).toFixed(2)} onChange={(e) => setRate(Math.max(0, (+e.target.value || 0) / 100))} className="w-32 rounded-md border border-input bg-card px-2 py-1.5 font-num" /><span>%</span></div></label><p className="rounded-md bg-secondary px-3 py-2 text-sm"><strong>{pct(rate, 2)} × {fmt(r.ppli)} current policy balance = {fmt(Math.round(yearlyCharge))}/yr</strong></p></div>}
       {mode === 'fixed' && <label className="mt-3 block text-sm text-muted-foreground">Your quoted charge, dollars per year<input aria-label="Fixed yearly insurance charge" type="number" min={0} step={1000} value={inp.ppliFee || ''} onChange={(e) => setInputs((prev) => ({ ...prev, ppliFeeMode: 'fixed', ppliFee: Math.max(0, +e.target.value || 0) }))} className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 font-num" /></label>}
-      {mode === 'none' && <p className="mt-3 rounded-md bg-accent px-3 py-2 text-sm text-accent-foreground">A policy is included, but no charge scenario has been selected. The projection temporarily includes <strong>$0</strong>; choose a percentage or a real quote because an active policy is not free.</p>}
-      <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">Modeled charge now: <span className="font-num font-semibold">{fmt(Math.round(yearlyCharge))}/yr</span>. A percentage follows each year’s projected policy balance; a fixed-dollar quote rises with inflation. Explicit $0 always remains $0.</p>
+      {mode === 'rate' && rate <= 0 && <p className="mt-3 rounded-md bg-accent px-3 py-2 text-sm text-accent-foreground">Choose a percentage or enter a custom rate. No default insurance rate is applied for you.</p>}
+      {mode === 'none' && <p className="mt-3 rounded-md bg-accent px-3 py-2 text-sm text-accent-foreground">You deliberately chose $0 insurance charges. An active policy is not free, so confirm this is intentional before relying on the projection.</p>}
+      {mode === 'unset' && <p className="mt-3 rounded-md bg-accent px-3 py-2 text-sm text-accent-foreground">No insurance-charge scenario is selected. Choose a rate, a quote, or deliberately model $0; the projection is not complete until you decide.</p>}
+      {mode !== 'unset' && <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">Modeled charge now: <span className="font-num font-semibold">{fmt(Math.round(yearlyCharge))}/yr</span>. A percentage follows each year’s projected policy balance; a fixed-dollar quote rises with inflation. Explicit $0 always remains $0.</p>}
     </div>
   );
 }
@@ -439,7 +450,8 @@ function ManualAlloc({ inputs, setInputs }: { inputs: Inputs; setInputs: Props['
           <Slider value={[Math.round(v * 100)]} min={0} max={100} step={1} onValueChange={([x]) => upd(k, x / 100)} />
         </div>
       ))}
-      <p className="text-[15px] text-muted-foreground">Each slider stands on its own. Moving one does not change the other two.</p>
+      <p className="text-[15px] text-muted-foreground">Each slider stands on its own. Moving one does not change the other two. No allocation is selected until you choose it.</p>
+      {sum <= 0 && <Limit>No investment mix is selected. Choose at least one allocation before relying on the plan.</Limit>}
       {sum > 100 && <Limit>These three add up to {sum}%. That is over 100%. The chart does not invent money. It allocates to insurance first, then bonds, then stocks, because that order produces the most modeled yearly cash at the rates on this page: insurance 4.5%, bonds 4%, stocks 3.5%. Your entered percentages stay unchanged.</Limit>}
       <Limit>Model minimum: $5,000,000 allocated to the policy.</Limit>
     </div>
@@ -476,6 +488,15 @@ function SleeveCard({ inp, setInputs, amount }: { inp: Inputs; setInputs: Props[
 
 export function TaxBreakdown({ inp, r }: { inp: Inputs; r: StackResult }) {
   const st = STATES.find((s) => s.code === inp.state)!;
+  const missing = [!inp.basis ? 'before-or-after-tax selection' : null, !inp.filing ? 'filing status' : null, !inp.state ? 'current state' : null].filter(Boolean) as string[];
+  if (missing.length > 0) {
+    return (
+      <section aria-label="Initial tax breakdown" className="hairline-card p-5">
+        <h3 className="font-display text-lg font-semibold">Initial tax breakdown</h3>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Not estimated yet. Select: <strong>{missing.join(', ')}</strong>. No filing status, state, or tax basis is assumed for you.</p>
+      </section>
+    );
+  }
   const totalTax = r.fedTax + r.stateTax;
   const effectiveRate = r.gross > 0 ? totalTax / r.gross : 0;
   const moneyRow = (label: string, value: string, emphasis = false) => (
@@ -535,13 +556,15 @@ export function TaxBreakdown({ inp, r }: { inp: Inputs; r: StackResult }) {
 }
 
 function OutcomeStrip({ inp, r }: { inp: Inputs; r: StackResult }) {
+  const taxReady = inp.basis && inp.filing && inp.state;
+  const cashReady = !r.missing.includes('investment mix') && !r.missing.includes('annual-cost scenario') && !r.missing.includes('insurance-charge scenario');
   const items: Array<[string, string]> = [
-    ['After tax', fmtCompact(r.net)],
-    ['Invested now', fmtCompact(r.core)],
-    ['Estimated yearly cash', fmtCompact(r.capacity)],
+    ['After tax', taxReady ? fmtCompact(r.net) : 'Not estimated'],
+    ['Invested now', taxReady ? fmtCompact(r.core) : 'Not estimated'],
+    ['Estimated yearly cash', cashReady ? fmtCompact(r.capacity) : 'Not complete'],
     ['Your yearly withdrawal', fmtCompact(r.plannedDrawY2 > 0 ? r.plannedDrawY2 : inp.spend)],
-    [`Left at year ${HORIZON}`, fmtCompact(r.stackEnd)],
-    ['First shortfall', r.depletedYear ? `Year ${r.depletedYear}` : 'None'],
+    [`Left at year ${HORIZON}`, cashReady ? fmtCompact(r.stackEnd) : 'Not complete'],
+    ['First shortfall', cashReady ? (r.depletedYear ? `Year ${r.depletedYear}` : 'None') : 'Incomplete choices'],
   ];
   return (
     <div className="sticky top-0 z-20 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border shadow-sm sm:grid-cols-3 xl:grid-cols-6" data-testid="outcome-strip">

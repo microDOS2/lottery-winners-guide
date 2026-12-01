@@ -87,6 +87,7 @@ export function consequencesFor(answers: Record<string, number>): string[] {
 function residencyFor(answers: Record<string, number>): Inputs['residency'] {
   if (answers.live === 2) return 'pr';
   if (answers.live === 1) return 'move';
+  if (answers.live === undefined) return 'none';
   return 'stay';
 }
 
@@ -152,15 +153,15 @@ function outcomeLines(inputs: Inputs, result: StackResult, answers: Record<strin
 
 export function buildBestPlans(answers: Record<string, number>, inputs: Inputs, asm: Assumptions): PlanSet {
   const profile = profileFromAnswers(answers);
-  const basis: Inputs['basis'] = answers.claim === 1 ? 'net' : 'gross';
-  const filing: Inputs['filing'] = answers.filing === 1 ? 'mfj' : 'single';
+  const basis: Inputs['basis'] = answers.claim === 1 ? 'net' : answers.claim === 0 ? 'gross' : '';
+  const filing: Inputs['filing'] = answers.filing === 1 ? 'mfj' : answers.filing === 0 ? 'single' : '';
   const planInputs: Inputs = {
     ...inputs,
     basis,
     filing,
     spend: inputs.spend,
     residency: residencyFor(answers),
-    mode: 'balanced',
+    mode: answers.archetype === undefined && answers.market === undefined ? 'manual' : 'balanced',
     dial: answers.archetype === 0 ? 100 : answers.archetype === 1 ? 50 : answers.archetype === 2 ? 0
       : answers.market === 0 ? 100 : answers.market === 1 ? 0 : 50,
     flatDraw: answers.spendpattern === 0,
