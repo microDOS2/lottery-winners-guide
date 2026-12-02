@@ -63,6 +63,7 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
   const savedScenarios = scenarios
     .map((s, i) => ({ s, i }))
     .filter((x): x is { s: ScenarioSlot; i: number } => x.s !== null);
+  const notedScenarios = savedScenarios.filter(({ s }) => Boolean(s.note?.trim()));
   const LETTERS = 'ABCDE';
 
   const mix = set?.mix ?? null;
@@ -253,6 +254,22 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
               ))}
             </tbody>
           </table>
+        </section>
+      )}
+
+      {/* ---- Scenario notes for the advisor handoff ---- */}
+      {notedScenarios.length > 0 && (
+        <section className="ps-section mt-8" aria-labelledby="scenario-notes-title">
+          <h2 id="scenario-notes-title" className="font-display text-xl font-semibold">Scenario notes for your advisor</h2>
+          <div className="mt-3 space-y-4">
+            {notedScenarios.map(({ s, i }) => (
+              <article key={i} className="rounded-md border border-border/60 p-4">
+                <h3 className="font-medium">Scenario {LETTERS[i]}{s.name ? ` — ${s.name}` : ''}</h3>
+                <p className="mt-1 whitespace-pre-wrap">{s.note}</p>
+                <p className="mt-2 text-sm text-muted-foreground">Last edited: {s.updatedAt ? new Date(s.updatedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : 'Not dated'}</p>
+              </article>
+            ))}
+          </div>
         </section>
       )}
 

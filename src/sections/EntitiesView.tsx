@@ -63,7 +63,7 @@ export default function EntitiesView({ entities, setEntities, inputs, result, se
       setNotice('Choose a valid parent holding company, or choose No parent.');
       return;
     }
-    const item: EntityItem = { id: `e${Date.now()}`, ...form, type: form.type as EntityItem['type'], assetClass: form.assetClass as EntityClass, ownershipPct: form.ownershipPct };
+    const item: EntityItem = { id: `e${Date.now()}`, ...form, type: form.type as EntityItem['type'], assetClass: form.assetClass as EntityClass, ownershipPct: form.ownershipPct, ppliWrap: form.type === 'foreign-trust' && form.ppliWrap };
     setEntities((prev) => [...prev, item]);
     setNotice(`${item.name} was added${item.parentId ? ` under ${byId.get(item.parentId)?.name}` : ' as a top-level entity'}.`);
     setForm({ ...EMPTY_FORM });
@@ -121,7 +121,7 @@ export default function EntitiesView({ entities, setEntities, inputs, result, se
               <p className="mt-0.5 text-sm text-muted-foreground">{e.purpose || classInfo.note}</p>
               {parent && <p className="mt-1 text-[13px] font-medium text-primary">Subsidiary of {parent.name} · {e.ownershipPct ?? 100}% owned</p>}
               {!parent && e.parentId && <p className="mt-1 text-[13px] text-destructive">Parent not found — edit the structure to choose a valid parent or make this top-level.</p>}
-              {e.ppliWrap && <p className="mt-1 text-sm stat-good">Life-insurance policy inside — tax treatment comes from the policy, not the jurisdiction.</p>}
+              {e.type === 'foreign-trust' && e.ppliWrap && <p className="mt-1 text-sm stat-good">Life-insurance policy inside — tax treatment comes from the policy, not the jurisdiction.</p>}
             </div>
             <div className="shrink-0 text-right">
               <div className="font-num text-lg font-semibold">{fmtCompact(e.amount)}</div>
@@ -176,7 +176,7 @@ export default function EntitiesView({ entities, setEntities, inputs, result, se
             <input aria-label="Entity name" placeholder="e.g. Family Holdings LLC" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-normal" />
           </label>
           <label className="text-sm font-medium">Entity type
-            <select aria-label="Entity type" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as EntityItem['type'] | '' })} className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-normal"><option value="">Not selected</option><option value="us-llc">US LLC</option><option value="foreign-llc">Foreign LLC</option><option value="foreign-trust">Foreign irrevocable trust</option></select>
+            <select aria-label="Entity type" value={form.type} onChange={(e) => { const type = e.target.value as EntityItem['type'] | ''; setForm({ ...form, type, ppliWrap: type === 'foreign-trust' ? form.ppliWrap : false }); }} className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-normal"><option value="">Not selected</option><option value="us-llc">US LLC</option><option value="foreign-llc">Foreign LLC</option><option value="foreign-trust">Foreign irrevocable trust</option></select>
           </label>
           <label className="text-sm font-medium">Asset or business class
             <select aria-label="Asset or business class" value={form.assetClass} onChange={(e) => setForm({ ...form, assetClass: e.target.value as EntityClass | '' })} className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-normal"><option value="">Not selected</option>{(Object.keys(ENTITY_CLASS_META) as EntityClass[]).map((key) => <option key={key} value={key}>{ENTITY_CLASS_META[key].label}</option>)}</select>

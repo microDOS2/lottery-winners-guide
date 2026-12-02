@@ -18,6 +18,8 @@ import PlanSummary from '../sections/PlanSummary';
 import AnalysisView from '../sections/AnalysisView';
 import LegacyView from '../sections/LegacyView';
 import { normalizeEntities, type EntityItem } from '../lib/entities';
+import { decodeSharePayload, sharedPayloadError, type SharePayload } from '../lib/share';
+import { ADMIN_PRESETS, adminTotal } from '../lib/fees';
 import SharedPlanPreview from '../components/SharedPlanPreview';
 
 type View = 'calc' | 'lab' | 'library' | 'annuity' | 'guide' | 'glossary' | 'goals' | 'explain' | 'compare' | 'entities' | 'plan' | 'analysis' | 'legacy';
@@ -40,14 +42,13 @@ function stampSchema() {
   try { localStorage.setItem('lotteryStack.schema', String(SCHEMA_VERSION)); } catch { /* ignore */ }
 }
 
-function readHash(): { inputs?: Partial<Inputs>; assumptions?: Partial<Assumptions> } | null {
+function readHash(): SharePayload | null {
   try {
     const h = location.hash;
     if (!h.startsWith('#s=')) return null;
-    const parsed = JSON.parse(atob(h.slice(3)));
-    if (!parsed || typeof parsed !== 'object') return null;
+    const parsed = decodeSharePayload(h.slice(3));
     if (parsed.inputs && typeof parsed.inputs === 'object') return parsed;
-    if ('amount' in parsed) return { inputs: parsed };
+    if ('amount' in parsed) return { inputs: parsed as Partial<Inputs> };
     return null;
   } catch {
     return null;
@@ -85,6 +86,12 @@ function normalizeInputs(parsed: Partial<Inputs> | undefined, migrateSleeve: boo
   if (!parsed?.ppliFeeMode) inputs.ppliFeeMode = inputs.ppliFee > 0 ? 'fixed' : 'none';
   // PPLI was always present in older plans; preserve those plans while keeping it optional for new ones.
   if (parsed && parsed.ppliEnabled === undefined) inputs.ppliEnabled = true;
+  // Older sample data could name a preset while storing zero dollars. Repair only
+  // that inconsistent zero state; custom estimates and deliberate $0 stay untouched.
+  if ((inputs.adminFeeMode === 'basic' || inputs.adminFeeMode === 'full' || inputs.adminFeeMode === 'complex') && inputs.annualAdmin === 0 && adminTotal(inputs.adminFeeItems ?? { trustee: 0, cpa: 0, legal: 0, entity: 0, reporting: 0 }) === 0) {
+    inputs.adminFeeItems = { ...ADMIN_PRESETS[inputs.adminFeeMode].items };
+    inputs.annualAdmin = adminTotal(inputs.adminFeeItems);
+  }
   return inputs;
 }
 
@@ -120,12 +127,17 @@ const NAV_TIP: Record<View, string> = {
   explain: 'The trade, the rates, and what each kind of plan gives up. Opens in a new tab, so this page stays where it is.',
 };
 
-interface SharedPreview { inputs: Inputs; assumptions: Assumptions }
+interface SharedPreview { inputs: Inputs; assumptions: Assumptions; invalid?: string }
 
 function loadSharedPreview(): SharedPreview | null {
   const parsed = readHash();
   if (!parsed?.inputs) return null;
-  return { inputs: normalizeInputs(parsed.inputs, false), assumptions: { ...DEFAULT_ASSUMPTIONS, ...(parsed.assumptions ?? {}) } };
+  const validationError = sharedPayloadError(parsed);
+  return {
+    inputs: normalizeInputs(parsed.inputs, false),
+    assumptions: { ...DEFAULT_ASSUMPTIONS, ...(parsed.assumptions ?? {}) },
+    invalid: validationError ? `This shared link contains invalid values (${validationError}) Your current plan has not been changed. Ask the sender for a new link, or keep your current plan.` : undefined,
+  };
 }
 
 function loadInputs(): Inputs {
@@ -213,7 +225,8 @@ export default function Home() {
     if (location.hash.startsWith('#s=')) window.history.replaceState(null, '', window.location.pathname + window.location.search);
   };
   const useSharedPlan = () => {
-    if (!sharedPreview) return;
+    if (!sharedPreview || sharedPreview.invalid) return;
+    try { localStorage.removeItem('lotteryStack.startDraft'); } catch { /* ignore */ }
     setInputsRaw(sharedPreview.inputs);
     setAsm(sharedPreview.assumptions);
     setSharedPreview(null);
@@ -261,10 +274,12 @@ export default function Home() {
       localStorage.setItem('lotteryStack.age', '55');
       localStorage.setItem('lotteryStack.startChoices', JSON.stringify({ risk: 'balanced', legacy: 'unsure', ppli: 'not_now', purchase: 'later' }));
       localStorage.setItem('lotteryStack.sampleLoaded', '1');
+      localStorage.setItem('lotteryStack.startSpendTouched', '1');
+      localStorage.removeItem('lotteryStack.startDraft');
     } catch { /* ignore */ }
     setSharedPreview(null);
     clearSharedHash();
-    setInputsRaw(() => ({ ...DEFAULT_INPUTS, amount, basis: 'gross', filing: 'single', state: 'CO', target: 'WY', spend: 500_000, mode: 'balanced', dial: 50, adminFeeMode: 'basic', ppliEnabled: false, ppliFeeMode: 'none', ppliFee: 0, prFiling: 'pre2027', preMoveWindow: 'within10' }));
+    setInputsRaw(() => ({ ...DEFAULT_INPUTS, amount, basis: 'gross', filing: 'single', state: 'CO', target: 'WY', spend: 500_000, mode: 'balanced', dial: 50, adminFeeMode: 'basic', annualAdmin: adminTotal(ADMIN_PRESETS.basic.items), adminFeeItems: { ...ADMIN_PRESETS.basic.items }, ppliEnabled: false, ppliFeeMode: 'none', ppliFee: 0, prFiling: 'pre2027', preMoveWindow: 'within10' }));
     dismissWelcome();
     setView('goals');
     setResetKey((k) => k + 1);
@@ -320,7 +335,10 @@ export default function Home() {
 
   const loadScenario = (i: number) => {
     const slot = scenarios[i];
-    if (slot) setInputsRaw(slot.inputs);
+    if (slot) {
+      try { localStorage.removeItem('lotteryStack.startDraft'); } catch { /* ignore */ }
+      setInputsRaw(slot.inputs);
+    }
   };
   const updateScenarioNote = (i: number, note: string) => {
     setScenarios((prev) => prev.map((s, j) => j === i && s ? { ...s, note, updatedAt: new Date().toISOString() } : s));
@@ -329,6 +347,7 @@ export default function Home() {
   const resetAll = () => {
     setSharedPreview(null);
     clearSharedHash();
+    try { localStorage.removeItem('lotteryStack.startDraft'); } catch { /* ignore */ }
     setInputsRaw(DEFAULT_INPUTS);
     setAsm(DEFAULT_ASSUMPTIONS);
     setScenarios([null, null, null, null, null]);
@@ -350,7 +369,7 @@ export default function Home() {
     setMotionReduced(false);
     setExactNumbers(false);
     try {
-      ['lotteryStack.inputs', 'lotteryStack.assumptions', 'lotteryStack.scenarios', 'lotteryStack.quizAnswers', 'lotteryStack.layout', 'lotteryStack.layoutMode', 'lotteryStack.controlMode', 'lotteryStack.entities', 'lotteryStack.drawPatterns', 'lotteryStack.scenarioNames', 'lotteryStack.displayMode', 'lotteryStack.motionMode', 'lotteryStack.exactNumbers', 'lotteryStack.welcomed', 'lotteryStack.age', 'lotteryStack.startChoices', 'lotteryStack.sampleLoaded'].forEach((k) => localStorage.removeItem(k));
+      ['lotteryStack.inputs', 'lotteryStack.assumptions', 'lotteryStack.scenarios', 'lotteryStack.quizAnswers', 'lotteryStack.layout', 'lotteryStack.layoutMode', 'lotteryStack.controlMode', 'lotteryStack.entities', 'lotteryStack.drawPatterns', 'lotteryStack.scenarioNames', 'lotteryStack.displayMode', 'lotteryStack.motionMode', 'lotteryStack.exactNumbers', 'lotteryStack.welcomed', 'lotteryStack.age', 'lotteryStack.startChoices', 'lotteryStack.sampleLoaded', 'lotteryStack.startDraft', 'lotteryStack.startSpendTouched'].forEach((k) => localStorage.removeItem(k));
     } catch { /* ignore */ }
     setResetKey((k) => k + 1);
   };
@@ -533,7 +552,7 @@ export default function Home() {
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-8 md:px-6">
-        {view === 'calc' && sharedPreview && <div className="mb-6"><SharedPlanPreview inputs={sharedPreview.inputs} assumptions={sharedPreview.assumptions} onUse={useSharedPlan} onKeep={keepCurrentPlan} /></div>}
+        {view === 'calc' && sharedPreview && <div className="mb-6"><SharedPlanPreview inputs={sharedPreview.inputs} assumptions={sharedPreview.assumptions} currentInputs={inputs} currentAssumptions={asm} invalid={sharedPreview.invalid} onUse={useSharedPlan} onKeep={keepCurrentPlan} /></div>}
         {view === 'calc' && (
           <CalculatorView
             entities={entities}

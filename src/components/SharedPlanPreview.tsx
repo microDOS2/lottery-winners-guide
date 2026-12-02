@@ -1,16 +1,42 @@
-import { computeStack, fmtCompact, type Assumptions, type Inputs } from '../lib/calc';
+import { computeStack, fmtCompact, HORIZON, type Assumptions, type Inputs } from '../lib/calc';
 
 interface Props {
   inputs: Inputs;
   assumptions: Assumptions;
+  currentInputs: Inputs;
+  currentAssumptions: Assumptions;
+  invalid?: string;
   onUse: () => void;
   onKeep: () => void;
 }
 
-export default function SharedPlanPreview({ inputs, assumptions, onUse, onKeep }: Props) {
+const withdrawalFor = (inputs: Inputs, result: ReturnType<typeof computeStack>) => result.plannedDrawY2 > 0 ? result.plannedDrawY2 : inputs.spend;
+const feesFor = (result: ReturnType<typeof computeStack>) => result.projection.reduce((sum, row) => sum + row.fees, 0);
+const delta = (value: number) => value === 0 ? '—' : `${value > 0 ? '+' : '−'}${fmtCompact(Math.abs(value))}`;
+
+export default function SharedPlanPreview({ inputs, assumptions, currentInputs, currentAssumptions, invalid, onUse, onKeep }: Props) {
+  if (invalid) {
+    return (
+      <section className="rounded-lg border border-destructive/40 bg-destructive/5 p-5" aria-labelledby="shared-plan-preview-title">
+        <h3 id="shared-plan-preview-title" className="font-display text-lg font-semibold">Shared plan unavailable</h3>
+        <p className="mt-2 max-w-[75ch] text-sm">{invalid}</p>
+        <button type="button" onClick={onKeep} className="mt-4 rounded-md border border-input bg-card px-4 py-2 text-sm font-medium cursor-pointer">Keep my current plan</button>
+      </section>
+    );
+  }
+
   const result = computeStack(inputs, assumptions);
-  const yearlyWithdrawal = result.plannedDrawY2 > 0 ? result.plannedDrawY2 : inputs.spend;
-  const feeTotal = result.projection.reduce((sum, row) => sum + row.fees, 0);
+  const currentResult = computeStack(currentInputs, currentAssumptions);
+  const sharedComplete = result.missing.length === 0;
+  const currentComplete = currentResult.missing.length === 0;
+  const metrics: Array<{ label: string; shared: number; current: number; requiresComplete?: boolean }> = [
+    { label: 'Prize before tax', shared: result.gross, current: currentResult.gross },
+    { label: 'Yearly withdrawal', shared: withdrawalFor(inputs, result), current: withdrawalFor(currentInputs, currentResult) },
+    { label: 'Estimated yearly cash', shared: result.capacity, current: currentResult.capacity, requiresComplete: true },
+    { label: `Balance at year ${HORIZON}`, shared: result.stackEnd, current: currentResult.stackEnd, requiresComplete: true },
+    { label: `Fees over ${HORIZON} years`, shared: feesFor(result), current: feesFor(currentResult), requiresComplete: true },
+  ];
+
   return (
     <section className="rounded-lg border border-primary/40 bg-accent p-5" aria-labelledby="shared-plan-preview-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -23,14 +49,34 @@ export default function SharedPlanPreview({ inputs, assumptions, onUse, onKeep }
           <button type="button" onClick={onKeep} className="rounded-md border border-input bg-card px-4 py-2 text-sm font-medium cursor-pointer">Keep my current plan</button>
         </div>
       </div>
-      <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-5">
-        <div><dt className="text-muted-foreground">Prize before tax</dt><dd className="font-num font-semibold">{fmtCompact(result.gross)}</dd></div>
-        <div><dt className="text-muted-foreground">Yearly withdrawal</dt><dd className="font-num font-semibold">{fmtCompact(yearlyWithdrawal)}</dd></div>
-        <div><dt className="text-muted-foreground">Estimated yearly cash</dt><dd className="font-num font-semibold">{fmtCompact(result.capacity)}</dd></div>
-        <div><dt className="text-muted-foreground">Balance at year 30</dt><dd className="font-num font-semibold">{fmtCompact(result.stackEnd)}</dd></div>
-        <div><dt className="text-muted-foreground">Fees over 30 years</dt><dd className="font-num font-semibold">{fmtCompact(feeTotal)}</dd></div>
-      </dl>
-      {result.missing.length > 0 && <p className="mt-3 text-[13px] text-accent-foreground">This shared plan also has incomplete choices: {result.missing.join(', ')}. Using it opens those choices for editing rather than treating them as complete.</p>}
+      <div className="mt-4 max-w-full overflow-x-auto rounded-md border border-border/60 bg-card">
+        <table className="w-full min-w-[620px] text-sm">
+          <thead>
+            <tr className="bg-secondary text-left text-[12px] text-muted-foreground">
+              <th className="px-3 py-2 font-medium">Measure</th>
+              <th className="px-3 py-2 text-right font-medium">Your current plan</th>
+              <th className="px-3 py-2 text-right font-medium">Shared plan</th>
+              <th className="px-3 py-2 text-right font-medium">Shared − current</th>
+            </tr>
+          </thead>
+          <tbody>
+            {metrics.map((metric) => {
+              const sharedReady = !metric.requiresComplete || sharedComplete;
+              const currentReady = !metric.requiresComplete || currentComplete;
+              return (
+                <tr key={metric.label} className="border-t border-border/60">
+                  <th className="px-3 py-2 text-left font-medium">{metric.label}</th>
+                  <td className="px-3 py-2 text-right font-num">{currentReady ? fmtCompact(metric.current) : 'Not complete'}</td>
+                  <td className="px-3 py-2 text-right font-num font-semibold">{sharedReady ? fmtCompact(metric.shared) : 'Not complete'}</td>
+                  <td className="px-3 py-2 text-right font-num">{sharedReady && currentReady ? delta(metric.shared - metric.current) : '—'}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {result.missing.length > 0 && <p className="mt-3 text-[13px] text-accent-foreground">This shared plan has incomplete choices: {result.missing.join(', ')}. Using it opens those choices for editing rather than treating them as complete.</p>}
+      {currentResult.missing.length > 0 && <p className="mt-2 text-[13px] text-muted-foreground">Your current plan also has incomplete choices, so some comparison cells remain marked Not complete.</p>}
     </section>
   );
 }

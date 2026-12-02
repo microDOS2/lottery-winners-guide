@@ -9,6 +9,7 @@ import { Crown, ArrowUpRight, Trash2 } from 'lucide-react';
 import type { ScenarioSlot } from './CalculatorView';
 import MissingChoices from '../components/MissingChoices';
 import ScenarioNoteEditor from '../components/ScenarioNoteEditor';
+import { encodeSharePayload } from '../lib/share';
 
 interface Props {
   scenarios: (ScenarioSlot | null)[];
@@ -133,7 +134,7 @@ export default function CompareView({ scenarios, asm, onUse, onDelete, onNoteCha
   const shareProposed = async () => {
     const scenario = rightScenario ?? leftScenario;
     if (!scenario) return;
-    const url = `${location.origin}${location.pathname}#s=${btoa(JSON.stringify({ v: 3, inputs: scenario.inputs, assumptions: asm }))}`;
+    const url = `${location.origin}${location.pathname}#s=${encodeSharePayload({ v: 3, inputs: scenario.inputs, assumptions: asm })}`;
     try { await navigator.clipboard.writeText(url); } catch { /* clipboard blocked */ }
     setCopied(true);
     setTimeout(() => setCopied(false), 1600);

@@ -26,6 +26,7 @@ import { Slider } from '@/components/ui/slider';
 import { AlertTriangle, Link2, Check, RotateCcw, Settings2, ArrowUp, ArrowDown } from 'lucide-react';
 import { ADMIN_LINES, ADMIN_PRESETS, adminTotal, type AdminItems } from '../lib/fees';
 import FeeComparisonNote from '../components/FeeComparisonNote';
+import { encodeSharePayload } from '../lib/share';
 
 export interface ScenarioSlot {
   name: string;
@@ -116,7 +117,7 @@ export default function CalculatorView(p: Props) {
   };
 
   const share = async () => {
-    const url = `${location.origin}${location.pathname}#s=${btoa(JSON.stringify({ v: 3, inputs: inp, assumptions: asm }))}`;
+    const url = `${location.origin}${location.pathname}#s=${encodeSharePayload({ v: 3, inputs: inp, assumptions: asm })}`;
     try { await navigator.clipboard.writeText(url); } catch { /* clipboard blocked */ }
     setCopied(true);
     setTimeout(() => setCopied(false), 1600);
