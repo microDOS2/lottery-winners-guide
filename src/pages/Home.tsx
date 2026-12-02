@@ -232,14 +232,47 @@ export default function Home() {
   const clearSharedHash = () => {
     if (location.hash.startsWith('#s=')) window.history.replaceState(null, '', window.location.pathname + window.location.search);
   };
-  const useSharedPlan = () => {
-    if (!sharedPreview || sharedPreview.invalid) return;
+  const applySharedPlan = () => {
+    if (!sharedPreview || sharedPreview.invalid) return false;
     try { localStorage.removeItem('lotteryStack.startDraft'); } catch { /* ignore */ }
     setInputsRaw(sharedPreview.inputs);
     setAsm(sharedPreview.assumptions);
     setSharedPreview(null);
     clearSharedHash();
-    setView('calc');
+    return true;
+  };
+  const useSharedPlan = () => {
+    if (applySharedPlan()) setView('calc');
+  };
+  const useAndSaveSharedPlan = () => {
+    if (!sharedPreview || sharedPreview.invalid) return;
+    const index = scenarios.findIndex((scenario) => !scenario);
+    if (index < 0) return;
+    const letter = 'ABCDE'[index];
+    const identity = sharedPreview.scenario;
+    const sourceInputs = sharedPreview.inputs;
+    const sourceAssumptions = sharedPreview.assumptions;
+    const r = computeStack(sourceInputs, sourceAssumptions);
+    const slot: ScenarioSlot = {
+      name: `Scenario ${letter}`,
+      note: identity?.note ?? '',
+      updatedAt: identity?.updatedAt ?? new Date().toISOString(),
+      inputs: sourceInputs,
+      result: {
+        net: r.net, core: r.core, capacity: r.capacity, stackEnd: r.stackEnd, advantage: r.advantage,
+        alloc: `${Math.round(r.weights.a * 100)}/${Math.round(r.weights.b * 100)}/${Math.round(r.weights.c * 100)}`,
+      },
+    };
+    try {
+      const names = JSON.parse(localStorage.getItem('lotteryStack.scenarioNames') ?? '{}');
+      const sharedName = identity?.name?.trim();
+      const sourceDefaultName = identity?.letter ? `Scenario ${identity.letter}` : '';
+      if (sharedName && sharedName !== sourceDefaultName) names[letter] = sharedName;
+      else delete names[letter];
+      localStorage.setItem('lotteryStack.scenarioNames', JSON.stringify(names));
+    } catch { /* ignore */ }
+    setScenarios((previous) => previous.map((scenario, i) => i === index ? slot : scenario));
+    if (applySharedPlan()) setView('compare');
   };
   const keepCurrentPlan = () => {
     setSharedPreview(null);
@@ -266,6 +299,7 @@ export default function Home() {
     });
   };
   const [welcomed, setWelcomed] = useState<boolean>(() => {
+    if (location.hash.startsWith('#s=')) return true;
     try { return localStorage.getItem('lotteryStack.welcomed') === '1'; } catch { return false; }
   });
   const dismissWelcome = () => {
@@ -347,6 +381,10 @@ export default function Home() {
       try { localStorage.removeItem('lotteryStack.startDraft'); } catch { /* ignore */ }
       setInputsRaw(slot.inputs);
     }
+  };
+  const clearAllScenarios = () => {
+    setScenarios([null, null, null, null, null]);
+    try { localStorage.removeItem('lotteryStack.scenarioNames'); } catch { /* ignore */ }
   };
   const updateScenarioNote = (i: number, note: string) => {
     setScenarios((prev) => prev.map((s, j) => j === i && s ? { ...s, note, updatedAt: new Date().toISOString() } : s));
@@ -560,7 +598,7 @@ export default function Home() {
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-8 md:px-6">
-        {view === 'calc' && sharedPreview && <div className="mb-6"><SharedPlanPreview inputs={sharedPreview.inputs} assumptions={sharedPreview.assumptions} currentInputs={inputs} currentAssumptions={asm} scenario={sharedPreview.scenario} invalid={sharedPreview.invalid} onUse={useSharedPlan} onKeep={keepCurrentPlan} /></div>}
+        {view === 'calc' && sharedPreview && <div className="mb-6"><SharedPlanPreview inputs={sharedPreview.inputs} assumptions={sharedPreview.assumptions} currentInputs={inputs} currentAssumptions={asm} scenario={sharedPreview.scenario} invalid={sharedPreview.invalid} canSaveNew={scenarios.some((scenario) => !scenario)} onUse={useSharedPlan} onUseAndSave={useAndSaveSharedPlan} onKeep={keepCurrentPlan} /></div>}
         {view === 'calc' && (
           <CalculatorView
             entities={entities}
@@ -572,7 +610,7 @@ export default function Home() {
             scenarios={scenarios}
             saveScenario={saveScenario}
             loadScenario={loadScenario}
-            clearScenarios={() => setScenarios([null, null, null, null, null])}
+            clearScenarios={clearAllScenarios}
             resetAll={resetAll}
             notice={notice}
             dismissNotice={() => setNotice(null)}

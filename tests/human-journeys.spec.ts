@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import type { Assumptions, Inputs } from '../src/lib/calc';
+import type { ScenarioSlot } from '../src/sections/CalculatorView';
 
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 
@@ -33,6 +34,17 @@ async function startHere(page: Page) {
 async function discardDraft(page: Page) {
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Discard draft and use my active plan' }).click();
+}
+
+async function shareScenarioA(page: Page, name: string, note: string): Promise<string> {
+  await fineTune(page);
+  await page.locator('[data-tour="saveA"]').first().click();
+  await page.getByRole('button', { name: 'Compare & decide', exact: true }).click();
+  await page.getByLabel('Name scenario A').fill(name);
+  await page.getByLabel('Note for Scenario A').fill(note);
+  await page.getByRole('button', { name: 'Share proposed plan' }).click();
+  await expect(page.getByRole('button', { name: 'Link copied' })).toBeVisible();
+  return page.evaluate(() => navigator.clipboard.readText());
 }
 
 test('unapplied draft preferences do not change the active best-fit recommendation', async ({ page }) => {
@@ -273,4 +285,92 @@ test('shared preview carries scenario name and note without applying them', asyn
   await expect(identity).toContainText('Why this setup needs advisor review.');
   await expect(identity).toContainText('Last edited:');
   expect((await stored<Inputs>(page, 'lotteryStack.inputs')).amount).toBe(100000000);
+});
+
+
+test('deleting and recreating a scenario clears its old custom identity', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await page.locator('[data-tour="saveA"]').first().click();
+  await page.getByRole('button', { name: 'Compare & decide', exact: true }).click();
+  await page.getByLabel('Name scenario A').fill('Conservative');
+  await page.getByLabel('Note for Scenario A').fill('Old plan note');
+  await page.getByTitle('Delete scenario A').click();
+  await fineTune(page);
+  await page.locator('[data-tour="saveA"]').first().click();
+  await page.getByRole('button', { name: 'Compare & decide', exact: true }).click();
+  await expect(page.getByLabel('Name scenario A')).toHaveValue('');
+  expect(await stored(page, 'lotteryStack.scenarioNames')).toEqual({});
+  await page.getByRole('button', { name: 'Plan Summary', exact: true }).click();
+  await expect(page.getByText('Conservative')).toHaveCount(0);
+});
+
+test('first-time shared-link recipient reaches preview without a welcome overlay', async ({ page, browser }) => {
+  await fresh(page);
+  await sample(page);
+  const url = await shareScenarioA(page, 'Conservative', 'Recipient preview');
+  const context = await browser.newContext();
+  const recipient = await context.newPage();
+  await recipient.goto(url);
+  await expect(recipient.getByRole('dialog', { name: 'Welcome' })).toHaveCount(0);
+  await expect(recipient.getByRole('heading', { name: 'Shared plan preview' })).toBeVisible();
+  await expect(recipient.getByTestId('shared-scenario-identity')).toContainText('Conservative');
+  await recipient.getByRole('button', { name: 'Use this shared plan', exact: true }).click();
+  await recipient.waitForTimeout(150);
+  expect((await stored<Inputs>(recipient, 'lotteryStack.inputs')).amount).toBe(100000000);
+  await context.close();
+});
+
+test('use and save preserves identity in the first empty slot without overwriting', async ({ page, browser }) => {
+  await fresh(page);
+  await sample(page);
+  const inputs = await stored<Inputs>(page, 'lotteryStack.inputs');
+  const url = await shareScenarioA(page, 'Conservative', 'Preserve this shared note');
+  const context = await browser.newContext();
+  const recipient = await context.newPage();
+  await recipient.goto('./');
+  const ownScenario = { name: 'Scenario A', inputs: { ...inputs, amount: 20000000 }, note: 'My existing plan', updatedAt: new Date().toISOString() };
+  await recipient.evaluate((scenario) => {
+    localStorage.clear();
+    localStorage.setItem('lotteryStack.welcomed', '1');
+    localStorage.setItem('lotteryStack.inputs', JSON.stringify(scenario.inputs));
+    localStorage.setItem('lotteryStack.scenarios', JSON.stringify([scenario]));
+    localStorage.setItem('lotteryStack.scenarioNames', JSON.stringify({ A: 'My current plan' }));
+  }, ownScenario);
+  await recipient.goto(url);
+  await recipient.reload();
+  await recipient.getByRole('button', { name: 'Use and save as a new scenario' }).click();
+  await recipient.waitForTimeout(150);
+  const scenarios = await stored<ScenarioSlot[]>(recipient, 'lotteryStack.scenarios');
+  expect(scenarios[0].inputs.amount).toBe(20000000);
+  expect(scenarios[1].inputs.amount).toBe(100000000);
+  expect(scenarios[1].note).toBe('Preserve this shared note');
+  expect((await stored<Record<string, string>>(recipient, 'lotteryStack.scenarioNames')).B).toBe('Conservative');
+  await expect(recipient.getByLabel('Name scenario B')).toHaveValue('Conservative');
+  await recipient.getByRole('button', { name: 'Plan Summary', exact: true }).click();
+  await expect(recipient.getByRole('heading', { name: 'Scenario B — Conservative' })).toBeVisible();
+  await expect(recipient.getByText('Preserve this shared note')).toBeVisible();
+  await context.close();
+});
+
+test('use and save is disabled when every scenario slot is full', async ({ page, browser }) => {
+  await fresh(page);
+  await sample(page);
+  const inputs = await stored<Inputs>(page, 'lotteryStack.inputs');
+  const url = await shareScenarioA(page, 'Conservative', 'No slot available');
+  const context = await browser.newContext();
+  const recipient = await context.newPage();
+  await recipient.goto('./');
+  await recipient.evaluate((sourceInputs) => {
+    localStorage.clear();
+    localStorage.setItem('lotteryStack.welcomed', '1');
+    localStorage.setItem('lotteryStack.scenarios', JSON.stringify(Array.from({ length: 5 }, (_, index) => ({ name: `Scenario ${'ABCDE'[index]}`, inputs: sourceInputs }))));
+  }, inputs);
+  await recipient.goto(url);
+  await recipient.reload();
+  await expect(recipient.getByRole('button', { name: 'Use and save as a new scenario' })).toBeDisabled();
+  await expect(recipient.getByText('All five scenario slots are full. You can still use the plan without saving it, or keep your current plan.')).toBeVisible();
+  await expect(recipient.getByRole('button', { name: 'Use this shared plan', exact: true })).toBeEnabled();
+  await context.close();
 });

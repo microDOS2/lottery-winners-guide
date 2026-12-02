@@ -131,6 +131,16 @@ export default function CompareView({ scenarios, asm, onUse, onDelete, onNoteCha
   const thirdScenario = withResults.find((s) => s.letter === third && s.letter !== leftLetter && s.letter !== rightLetter);
   const selectedResults = [leftScenario, rightScenario, thirdScenario].filter((s): s is ScenarioWithResult => !!s);
   const differences = leftScenario && rightScenario ? inputDifferences(leftScenario, rightScenario) : [];
+  const deleteScenario = (index: number) => {
+    const letter = LETTERS[index];
+    setNames((previous) => {
+      const next = { ...previous };
+      delete next[letter];
+      try { localStorage.setItem('lotteryStack.scenarioNames', JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
+    onDelete(index);
+  };
   const shareProposed = async () => {
     const scenario = rightScenario ?? leftScenario;
     if (!scenario) return;
@@ -221,7 +231,7 @@ export default function CompareView({ scenarios, asm, onUse, onDelete, onNoteCha
                 <tr className="border-t border-border/60">
                   <td className="py-3 pr-4 font-sans text-muted-foreground">Actions</td>
                   {selectedResults.map((s) => (
-                    <td key={s.letter} className="py-3 pr-4 text-right"><div className="inline-flex items-center gap-2"><button onClick={() => onUse(LETTERS.indexOf(s.letter))} className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground cursor-pointer">Use <ArrowUpRight className="h-3 w-3" /></button><button onClick={() => onDelete(LETTERS.indexOf(s.letter))} title={`Delete scenario ${s.letter}`} className="rounded p-1 text-muted-foreground hover:text-destructive cursor-pointer"><Trash2 className="h-3.5 w-3.5" /></button></div></td>
+                    <td key={s.letter} className="py-3 pr-4 text-right"><div className="inline-flex items-center gap-2"><button onClick={() => onUse(LETTERS.indexOf(s.letter))} className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground cursor-pointer">Use <ArrowUpRight className="h-3 w-3" /></button><button onClick={() => deleteScenario(LETTERS.indexOf(s.letter))} title={`Delete scenario ${s.letter}`} className="rounded p-1 text-muted-foreground hover:text-destructive cursor-pointer"><Trash2 className="h-3.5 w-3.5" /></button></div></td>
                   ))}
                   {rightScenario && <td />}
                 </tr>
