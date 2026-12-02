@@ -327,6 +327,8 @@ test('use and save preserves identity in the first empty slot without overwritin
   await sample(page);
   const inputs = await stored<Inputs>(page, 'lotteryStack.inputs');
   const url = await shareScenarioA(page, 'Conservative', 'Preserve this shared note');
+  const sourceScenarios = await stored<ScenarioSlot[]>(page, 'lotteryStack.scenarios');
+  const sourceUpdatedAt = sourceScenarios[0].updatedAt;
   const context = await browser.newContext();
   const recipient = await context.newPage();
   await recipient.goto('./');
@@ -340,12 +342,14 @@ test('use and save preserves identity in the first empty slot without overwritin
   }, ownScenario);
   await recipient.goto(url);
   await recipient.reload();
-  await recipient.getByRole('button', { name: 'Use and save as a new scenario' }).click();
+  await expect(recipient.getByRole('button', { name: 'Use and save as Scenario B' })).toBeVisible();
+  await recipient.getByRole('button', { name: 'Use and save as Scenario B' }).click();
   await recipient.waitForTimeout(150);
   const scenarios = await stored<ScenarioSlot[]>(recipient, 'lotteryStack.scenarios');
   expect(scenarios[0].inputs.amount).toBe(20000000);
   expect(scenarios[1].inputs.amount).toBe(100000000);
   expect(scenarios[1].note).toBe('Preserve this shared note');
+  expect(scenarios[1].updatedAt).toBe(sourceUpdatedAt);
   expect((await stored<Record<string, string>>(recipient, 'lotteryStack.scenarioNames')).B).toBe('Conservative');
   await expect(recipient.getByLabel('Name scenario B')).toHaveValue('Conservative');
   await recipient.getByRole('button', { name: 'Plan Summary', exact: true }).click();
@@ -372,5 +376,48 @@ test('use and save is disabled when every scenario slot is full', async ({ page,
   await expect(recipient.getByRole('button', { name: 'Use and save as a new scenario' })).toBeDisabled();
   await expect(recipient.getByText('All five scenario slots are full. You can still use the plan without saving it, or keep your current plan.')).toBeVisible();
   await expect(recipient.getByRole('button', { name: 'Use this shared plan', exact: true })).toBeEnabled();
+  await recipient.getByRole('button', { name: 'Review saved scenarios' }).click();
+  await expect(recipient.getByRole('button', { name: 'Back to shared preview' })).toBeVisible();
+  await recipient.getByTitle('Delete scenario A').click();
+  await recipient.getByRole('button', { name: 'Back to shared preview' }).click();
+  await expect(recipient.getByRole('button', { name: 'Use and save as Scenario A' })).toBeEnabled();
+  await context.close();
+});
+
+
+test('first-time invalid link shows rejection without a welcome overlay', async ({ browser }) => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto('./#s=%%%%');
+  await page.reload();
+  await expect(page.getByRole('dialog', { name: 'Welcome' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Shared plan unavailable' })).toBeVisible();
+  await page.getByRole('button', { name: 'Keep my current plan' }).click();
+  await expect(page.locator('section[aria-labelledby="shared-plan-preview-title"]')).toHaveCount(0);
+  await expect(page).not.toHaveURL(/#s=/);
+  await context.close();
+});
+
+test('long Unicode identity and all sharing actions fit a 320px viewport', async ({ page, browser }) => {
+  await fresh(page);
+  await sample(page);
+  const name = '保守🚀'.repeat(12);
+  const note = 'Café🚢review '.repeat(40);
+  const url = await shareScenarioA(page, name, note);
+  const context = await browser.newContext();
+  const recipient = await context.newPage();
+  await recipient.setViewportSize({ width: 320, height: 900 });
+  await recipient.goto(url);
+  await recipient.reload();
+  const identity = recipient.getByTestId('shared-scenario-identity');
+  await expect(identity).toBeVisible();
+  await expect(identity).toContainText('保守🚀');
+  expect(await recipient.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(await recipient.evaluate(() => document.body.scrollWidth)).toBe(320);
+  const buttons = await recipient.locator('section[aria-labelledby="shared-plan-preview-title"] button').evaluateAll((elements) => elements.map((element) => {
+    const rect = element.getBoundingClientRect();
+    return { left: rect.left, right: rect.right };
+  }));
+  expect(buttons.every((button) => button.left >= 0 && button.right <= 321)).toBe(true);
   await context.close();
 });
