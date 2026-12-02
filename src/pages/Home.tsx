@@ -130,8 +130,15 @@ const NAV_TIP: Record<View, string> = {
 interface SharedPreview { inputs: Inputs; assumptions: Assumptions; invalid?: string }
 
 function loadSharedPreview(): SharedPreview | null {
+  if (!location.hash.startsWith('#s=')) return null;
   const parsed = readHash();
-  if (!parsed?.inputs) return null;
+  if (!parsed?.inputs) {
+    return {
+      inputs: DEFAULT_INPUTS,
+      assumptions: DEFAULT_ASSUMPTIONS,
+      invalid: 'This shared link could not be read. Your current plan has not been changed. Ask the sender for a new link, or keep your current plan.',
+    };
+  }
   const validationError = sharedPayloadError(parsed);
   return {
     inputs: normalizeInputs(parsed.inputs, false),

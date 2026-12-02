@@ -29,6 +29,7 @@ const ZERO_ADMIN_ITEMS: AdminItems = { trustee: 0, cpa: 0, legal: 0, entity: 0, 
 
 interface StartDraft {
   inputs: Inputs;
+  choices: Choices;
   spendTouched: boolean;
   savedAt: string;
 }
@@ -46,6 +47,7 @@ function loadStartDraft(activeInputs: Inputs): StartDraft | null {
         drawOverrides: { ...(saved.inputs.drawOverrides ?? {}) },
         drawEvents: { ...(saved.inputs.drawEvents ?? {}) },
       },
+      choices: { ...EMPTY_CHOICES, ...(saved.choices ?? loadChoices()) },
       spendTouched: Boolean(saved.spendTouched),
       savedAt: saved.savedAt,
     };
@@ -62,7 +64,7 @@ function loadChoices(): Choices {
 export default function GoalsView({ inputs: activeInputs, setInputs, asm, saveScenario, onApplyScenario, onCompareScenario, onStartOver, onOpenLibrary }: Props) {
   const [initialDraft] = useState<StartDraft | null>(() => loadStartDraft(activeInputs));
   const [inputs, setDraftInputs] = useState<Inputs>(() => initialDraft?.inputs ?? activeInputs);
-  const [choices, setChoices] = useState<Choices>(loadChoices);
+  const [choices, setChoices] = useState<Choices>(() => initialDraft?.choices ?? loadChoices());
   const [spendTouched, setSpendTouched] = useState(() => {
     if (initialDraft) return initialDraft.spendTouched;
     try { return localStorage.getItem('lotteryStack.startSpendTouched') === '1' || activeInputs.spend > 0; } catch { return activeInputs.spend > 0; }
@@ -72,15 +74,10 @@ export default function GoalsView({ inputs: activeInputs, setInputs, asm, saveSc
   const [isSample] = useState(() => localStorage.getItem('lotteryStack.sampleLoaded') === '1');
 
   useEffect(() => {
-    try { localStorage.setItem('lotteryStack.startChoices', JSON.stringify(choices)); } catch { /* ignore */ }
-  }, [choices]);
-
-  useEffect(() => {
     if (!draftDirty) return;
     const savedAt = draftSavedAt ?? new Date().toISOString();
     try {
-      localStorage.setItem('lotteryStack.startDraft', JSON.stringify({ version: 1, inputs, spendTouched, savedAt }));
-      localStorage.setItem('lotteryStack.startSpendTouched', spendTouched ? '1' : '0');
+      localStorage.setItem('lotteryStack.startDraft', JSON.stringify({ version: 2, inputs, choices, spendTouched, savedAt }));
     } catch { /* ignore */ }
   }, [inputs, choices, spendTouched, draftDirty, draftSavedAt]);
 
@@ -98,7 +95,6 @@ export default function GoalsView({ inputs: activeInputs, setInputs, asm, saveSc
     setSpendTouched(true);
     setDraftDirty(true);
     setDraftSavedAt(new Date().toISOString());
-    try { localStorage.setItem('lotteryStack.startSpendTouched', '1'); } catch { /* ignore */ }
   };
   const setNum = (key: 'amount' | 'spend' | 'entity4' | 'ppliFee', value: number) => updateDraft((prev) => ({ ...prev, [key]: value }));
   const applyAdminMode = (mode: Inputs['adminFeeMode']) => {
@@ -117,6 +113,13 @@ export default function GoalsView({ inputs: activeInputs, setInputs, asm, saveSc
     try { localStorage.removeItem('lotteryStack.startDraft'); } catch { /* ignore */ }
     setDraftDirty(false);
     setDraftSavedAt(null);
+  };
+  const discardDraft = () => {
+    clearStartDraft();
+    setDraftInputs(activeInputs);
+    setChoices(loadChoices());
+    try { setSpendTouched(localStorage.getItem('lotteryStack.startSpendTouched') === '1' || activeInputs.spend > 0); }
+    catch { setSpendTouched(activeInputs.spend > 0); }
   };
   const taxResult = useMemo(() => computeStack(inputs, asm), [inputs, asm]);
 
@@ -168,6 +171,10 @@ export default function GoalsView({ inputs: activeInputs, setInputs, asm, saveSc
   const complete = missing.length === 0;
 
   const apply = () => {
+    try {
+      localStorage.setItem('lotteryStack.startChoices', JSON.stringify(choices));
+      localStorage.setItem('lotteryStack.startSpendTouched', spendTouched ? '1' : '0');
+    } catch { /* ignore */ }
     clearStartDraft();
     setInputs(() => candidateInputs);
   };
@@ -192,9 +199,12 @@ export default function GoalsView({ inputs: activeInputs, setInputs, asm, saveSc
         <p className="mt-3 max-w-[70ch] text-[15px] leading-relaxed text-muted-foreground">Answer only what you know. Nothing is selected or applied automatically. You can review the numbers, compare alternatives, or fine-tune every assumption before deciding.</p>
         {isSample && <p className="mt-3 rounded-md bg-accent px-3 py-2 text-sm text-accent-foreground">Example loaded. Change anything to make it yours; the plan is not applied until you choose a button at the end.</p>}
         {draftDirty && draftSavedAt && (
-          <p role="status" className="mt-3 text-[13px] text-muted-foreground">
-            Draft saved in this browser · {new Date(draftSavedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}. Your active plan stays unchanged until you choose <strong>Use this starting plan</strong> or <strong>Compare alternatives</strong>.
-          </p>
+          <div className="mt-3">
+            <p role="status" className="text-[13px] text-muted-foreground">
+              Draft saved in this browser · {new Date(draftSavedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}. Your active plan stays unchanged until you choose <strong>Use this starting plan</strong> or <strong>Compare alternatives</strong>.
+            </p>
+            <button type="button" onClick={discardDraft} className="mt-2 rounded-md border border-input bg-card px-3 py-2 text-sm font-medium text-primary cursor-pointer">Discard draft and use my active plan</button>
+          </div>
         )}
         <button type="button" onClick={onStartOver} className="mt-4 rounded-md border border-primary bg-primary/10 px-4 py-2 text-sm font-medium text-primary cursor-pointer">Clear and start over</button>
       </header>

@@ -65,6 +65,11 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
     .filter((x): x is { s: ScenarioSlot; i: number } => x.s !== null);
   const notedScenarios = savedScenarios.filter(({ s }) => Boolean(s.note?.trim()));
   const LETTERS = 'ABCDE';
+  const scenarioDisplayName = (s: ScenarioSlot, i: number) => {
+    const defaultName = `Scenario ${LETTERS[i]}`;
+    const customName = s.name?.trim();
+    return customName && customName !== defaultName ? `${defaultName} — ${customName}` : defaultName;
+  };
 
   const mix = set?.mix ?? null;
   const chosenFallback = !mix && inp.chosen.length > 0 ? inp.chosen : null;
@@ -229,7 +234,7 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
                 <th className="py-1.5 pr-4 text-right whitespace-nowrap font-medium">This plan</th>
                 {savedScenarios.map(({ s, i }) => (
                   <th key={i} className="py-1.5 pr-4 text-right whitespace-nowrap font-medium">
-                    Scenario {LETTERS[i]}{s.name ? ` — ${s.name}` : ''}
+                    {scenarioDisplayName(s, i)}
                   </th>
                 ))}
               </tr>
@@ -264,7 +269,7 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
           <div className="mt-3 space-y-4">
             {notedScenarios.map(({ s, i }) => (
               <article key={i} className="rounded-md border border-border/60 p-4">
-                <h3 className="font-medium">Scenario {LETTERS[i]}{s.name ? ` — ${s.name}` : ''}</h3>
+                <h3 className="font-medium">{scenarioDisplayName(s, i)}</h3>
                 <p className="mt-1 whitespace-pre-wrap">{s.note}</p>
                 <p className="mt-2 text-sm text-muted-foreground">Last edited: {s.updatedAt ? new Date(s.updatedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : 'Not dated'}</p>
               </article>
