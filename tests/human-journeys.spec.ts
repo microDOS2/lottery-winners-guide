@@ -1,0 +1,165 @@
+import { test, expect, type Page } from '@playwright/test';
+import type { Assumptions, Inputs } from '../src/lib/calc';
+
+test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
+
+async function fresh(page: Page) {
+  await page.goto('/');
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('lotteryStack.welcomed', '1');
+  });
+  await page.reload();
+}
+
+async function sample(page: Page, amount = '100000000') {
+  await page.getByLabel('Try a sample by size').selectOption(amount);
+  await page.waitForFunction((expected) => JSON.parse(localStorage.getItem('lotteryStack.inputs') || '{}').amount === expected, Number(amount));
+}
+
+async function stored<T = unknown>(page: Page, key: string): Promise<T> {
+  return page.evaluate((name) => JSON.parse(localStorage.getItem(name) || 'null'), key);
+}
+
+async function fineTune(page: Page) {
+  await page.getByRole('button', { name: 'Fine-tune', exact: true }).click();
+  await page.getByRole('spinbutton', { name: 'Prize amount ($)', exact: true }).waitFor();
+}
+
+async function startHere(page: Page) {
+  await page.getByRole('button', { name: 'Start here', exact: true }).click();
+}
+
+test('unapplied draft preferences do not change the active best-fit recommendation', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  const inputs = await stored<Inputs>(page, 'lotteryStack.inputs');
+  const scenarios = [
+    { name: 'Scenario A', inputs: { ...inputs, mode: 'balanced', dial: 100 } },
+    { name: 'Scenario B', inputs: { ...inputs, mode: 'balanced', dial: 0 } },
+  ];
+  await page.evaluate((value) => {
+    localStorage.setItem('lotteryStack.scenarios', JSON.stringify(value));
+    localStorage.setItem('lotteryStack.startChoices', JSON.stringify({ risk: 'steady', legacy: 'no', ppli: 'not_now', purchase: 'later' }));
+  }, scenarios);
+  await page.reload();
+  await page.getByRole('button', { name: 'Compare & decide', exact: true }).click();
+  await expect(page.getByText('Scenario A fits your choices best')).toBeVisible();
+
+  await startHere(page);
+  await page.getByRole('button', { name: /Keep growing/ }).click();
+  await page.waitForFunction(() => localStorage.getItem('lotteryStack.startDraft') !== null);
+  expect((await stored<{ risk: string }>(page, 'lotteryStack.startChoices')).risk).toBe('steady');
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).dial).toBe(50);
+
+  await page.getByRole('button', { name: 'Compare & decide', exact: true }).click();
+  await expect(page.getByText('Scenario A fits your choices best')).toBeVisible();
+  await startHere(page);
+  await page.getByRole('button', { name: 'Discard draft and use my active plan' }).click();
+  expect(await stored(page, 'lotteryStack.startDraft')).toBeNull();
+  await expect(page.getByRole('button', { name: /Protect my income/ })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('draft discard restores active inputs without a full reset', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await page.getByLabel('Winning amount', { exact: true }).fill('20000000');
+  await expect(page.getByText(/Draft saved in this browser/)).toBeVisible();
+  await fineTune(page);
+  await expect(page.getByRole('spinbutton', { name: 'Prize amount ($)', exact: true })).toHaveValue('100000000');
+  await startHere(page);
+  await page.getByRole('button', { name: 'Discard draft and use my active plan' }).click();
+  await expect(page.getByLabel('Winning amount', { exact: true })).toHaveValue('100000000');
+  expect(await stored(page, 'lotteryStack.startDraft')).toBeNull();
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).amount).toBe(100000000);
+});
+
+test('custom annual costs reject all-zero itemization and retain entered totals', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await page.getByLabel('Annual-cost scenario', { exact: true }).selectOption('custom');
+  const labels = ['Trustee and trust administration', 'Certified public accountant (CPA) and annual tax preparation', 'Attorney, legal, and compliance', 'LLC and registered-agent costs', 'Reporting, custody, and other administration'];
+  for (const label of labels) await page.getByLabel(`Start here: ${label}`).fill('0');
+  await expect(page.getByText('your itemized annual costs')).toBeVisible();
+  await page.getByLabel('Start here: Trustee and trust administration').fill('20000');
+  await page.getByRole('button', { name: 'Use this starting plan' }).click();
+  await page.waitForTimeout(150);
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).annualAdmin).toBe(20000);
+});
+
+test('deliberate zero spending survives navigation and application', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await page.getByRole('button', { name: '$0 for now', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Use this starting plan' })).toBeVisible();
+  await fineTune(page);
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).spend).toBe(500000);
+  await startHere(page);
+  await expect(page.getByRole('button', { name: 'Use this starting plan' })).toBeVisible();
+  await page.getByRole('button', { name: 'Use this starting plan' }).click();
+  await page.waitForTimeout(150);
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).spend).toBe(0);
+  await startHere(page);
+  await expect(page.getByRole('button', { name: 'Use this starting plan' })).toBeVisible();
+});
+
+test('Unicode event labels survive a share-link round trip', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await page.getByLabel('Event year', { exact: true }).selectOption('5');
+  await page.getByRole('spinbutton', { name: 'Event amount', exact: true }).fill('750000');
+  await page.getByLabel('Event label', { exact: true }).selectOption('Other event');
+  await page.getByLabel('Custom event label').fill('Café 🚢');
+  await page.getByRole('button', { name: 'Add event', exact: true }).click();
+  await page.getByRole('button', { name: 'Copy shareable link' }).click();
+  await expect(page.getByRole('button', { name: 'Link copied' })).toBeVisible();
+  const url = await page.evaluate(() => navigator.clipboard.readText());
+  await page.goto(url);
+  await page.reload();
+  await page.getByRole('button', { name: 'Use this shared plan' }).click();
+  await page.waitForTimeout(150);
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).drawEvents?.[5]).toBe('Café 🚢');
+});
+
+test('malformed shared links show a safe readable rejection', async ({ page }) => {
+  await fresh(page);
+  await sample(page, '10000000');
+  await page.goto('/#s=%%%%');
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Shared plan unavailable' })).toBeVisible();
+  await expect(page.getByText('This shared link could not be read.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Use this shared plan' })).toHaveCount(0);
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).amount).toBe(10000000);
+  await page.getByRole('button', { name: 'Keep my current plan' }).click();
+  await expect(page).not.toHaveURL(/#s=/);
+});
+
+test('advisor summary includes notes without duplicating default scenario names', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await page.locator('[data-tour="saveA"]').first().click();
+  await page.getByRole('button', { name: 'Compare & decide', exact: true }).click();
+  await page.getByLabel('Note for Scenario A').fill('Review withdrawal timing with the CPA.');
+  await page.getByRole('button', { name: 'Plan Summary', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Scenario notes for your advisor' })).toBeVisible();
+  await expect(page.getByText('Review withdrawal timing with the CPA.')).toBeVisible();
+  await expect(page.getByText('Scenario A — Scenario A')).toHaveCount(0);
+});
+
+test('shared comparison stays within a 320px viewport', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  const inputs = await stored<Inputs>(page, 'lotteryStack.inputs');
+  const assumptions = await stored<Assumptions>(page, 'lotteryStack.assumptions');
+  const shared = { ...inputs, amount: 25000000, spend: 250000 };
+  const hash = await page.evaluate((payload) => btoa(JSON.stringify(payload)), { v: 3, inputs: shared, assumptions });
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto(`/#s=${hash}`);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Shared plan preview' })).toBeVisible();
+  await expect(page.getByText('Shared − current')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(320);
+});
