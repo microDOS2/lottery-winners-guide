@@ -2,7 +2,10 @@ import type { computeStack, Inputs } from './calc';
 
 export interface ScenarioEntry {
   letter: string;
+  index?: number;
   inputs: Inputs;
+  note?: string;
+  updatedAt?: string;
 }
 
 export interface ScenarioWithResult extends ScenarioEntry {

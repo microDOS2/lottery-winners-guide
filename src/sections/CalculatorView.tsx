@@ -31,6 +31,8 @@ export interface ScenarioSlot {
   name: string;
   inputs: Inputs;
   result: { net: number; core: number; capacity: number; stackEnd: number; advantage: number; alloc: string };
+  note?: string;
+  updatedAt?: string;
 }
 
 interface Props {

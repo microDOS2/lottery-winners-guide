@@ -75,7 +75,9 @@ export default function Terrain3D({ inputs, asm, markers }: Props) {
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
-    controls.autoRotate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const motionIsReduced = () => motionQuery.matches || document.documentElement.classList.contains('motion-reduced');
+    controls.autoRotate = !motionIsReduced();
     controls.autoRotateSpeed = 0.6;
     controls.maxPolarAngle = Math.PI / 2.15;
     controls.minDistance = 18;
@@ -190,6 +192,21 @@ export default function Terrain3D({ inputs, asm, markers }: Props) {
       scene.add(beacon);
     }
 
+    let motionReduced = motionIsReduced();
+    const updateMotionPreference = () => {
+      motionReduced = motionIsReduced();
+      controls.autoRotate = !motionReduced;
+      controls.enableDamping = !motionReduced;
+      if (motionReduced) {
+        controls.update();
+        if (beacon) (beacon.material as THREE.MeshBasicMaterial).opacity = 0.35;
+      }
+    };
+    updateMotionPreference();
+    const motionObserver = new MutationObserver(updateMotionPreference);
+    motionObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    motionQuery.addEventListener('change', updateMotionPreference);
+
     let raf = 0;
     const t0 = performance.now();
     const tick = () => {
@@ -197,7 +214,7 @@ export default function Terrain3D({ inputs, asm, markers }: Props) {
       const t = (performance.now() - t0) / 1000;
       if (beacon) {
         const m = beacon.material as THREE.MeshBasicMaterial;
-        m.opacity = 0.22 + 0.18 * (0.5 + 0.5 * Math.sin(t * 2.2));
+        m.opacity = motionReduced ? 0.35 : 0.22 + 0.18 * (0.5 + 0.5 * Math.sin(t * 2.2));
       }
       controls.update();
       renderer.render(scene, camera);
@@ -215,6 +232,8 @@ export default function Terrain3D({ inputs, asm, markers }: Props) {
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', onResize);
+      motionObserver.disconnect();
+      motionQuery.removeEventListener('change', updateMotionPreference);
       controls.dispose();
       renderer.dispose();
       geo.dispose();
