@@ -4,7 +4,7 @@ import type { Assumptions, Inputs } from '../src/lib/calc';
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 
 async function fresh(page: Page) {
-  await page.goto('/');
+  await page.goto('./');
   await page.evaluate(() => {
     localStorage.clear();
     localStorage.setItem('lotteryStack.welcomed', '1');
@@ -125,7 +125,7 @@ test('Unicode event labels survive a share-link round trip', async ({ page }) =>
 test('malformed shared links show a safe readable rejection', async ({ page }) => {
   await fresh(page);
   await sample(page, '10000000');
-  await page.goto('/#s=%%%%');
+  await page.goto('./#s=%%%%');
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Shared plan unavailable' })).toBeVisible();
   await expect(page.getByText('This shared link could not be read.')).toBeVisible();
@@ -156,7 +156,7 @@ test('shared comparison stays within a 320px viewport', async ({ page }) => {
   const shared = { ...inputs, amount: 25000000, spend: 250000 };
   const hash = await page.evaluate((payload) => btoa(JSON.stringify(payload)), { v: 3, inputs: shared, assumptions });
   await page.setViewportSize({ width: 320, height: 900 });
-  await page.goto(`/#s=${hash}`);
+  await page.goto(`./#s=${hash}`);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Shared plan preview' })).toBeVisible();
   await expect(page.getByText('Shared − current')).toBeVisible();
