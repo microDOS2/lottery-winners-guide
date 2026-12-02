@@ -115,6 +115,7 @@ export default function GoalsView({ inputs: activeInputs, setInputs, asm, saveSc
     setDraftSavedAt(null);
   };
   const discardDraft = () => {
+    if (!window.confirm('Discard only this Start here draft? Your active plan and its recommendations will not change.')) return;
     clearStartDraft();
     setDraftInputs(activeInputs);
     setChoices(loadChoices());

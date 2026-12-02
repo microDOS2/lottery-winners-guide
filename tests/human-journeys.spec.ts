@@ -30,6 +30,11 @@ async function startHere(page: Page) {
   await page.getByRole('button', { name: 'Start here', exact: true }).click();
 }
 
+async function discardDraft(page: Page) {
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Discard draft and use my active plan' }).click();
+}
+
 test('unapplied draft preferences do not change the active best-fit recommendation', async ({ page }) => {
   await fresh(page);
   await sample(page);
@@ -55,7 +60,7 @@ test('unapplied draft preferences do not change the active best-fit recommendati
   await page.getByRole('button', { name: 'Compare & decide', exact: true }).click();
   await expect(page.getByText('Scenario A fits your choices best')).toBeVisible();
   await startHere(page);
-  await page.getByRole('button', { name: 'Discard draft and use my active plan' }).click();
+  await discardDraft(page);
   expect(await stored(page, 'lotteryStack.startDraft')).toBeNull();
   await expect(page.getByRole('button', { name: /Protect my income/ })).toHaveAttribute('aria-pressed', 'true');
 });
@@ -68,7 +73,7 @@ test('draft discard restores active inputs without a full reset', async ({ page 
   await fineTune(page);
   await expect(page.getByRole('spinbutton', { name: 'Prize amount ($)', exact: true })).toHaveValue('100000000');
   await startHere(page);
-  await page.getByRole('button', { name: 'Discard draft and use my active plan' }).click();
+  await discardDraft(page);
   await expect(page.getByLabel('Winning amount', { exact: true })).toHaveValue('100000000');
   expect(await stored(page, 'lotteryStack.startDraft')).toBeNull();
   expect((await stored<Inputs>(page, 'lotteryStack.inputs')).amount).toBe(100000000);
@@ -162,4 +167,110 @@ test('shared comparison stays within a 320px viewport', async ({ page }) => {
   await expect(page.getByText('Shared − current')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(320);
+});
+
+
+test('explicitly applied preference changes update the active recommendation', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  const inputs = await stored<Inputs>(page, 'lotteryStack.inputs');
+  const scenarios = [
+    { name: 'Scenario A', inputs: { ...inputs, mode: 'balanced', dial: 100 } },
+    { name: 'Scenario B', inputs: { ...inputs, mode: 'balanced', dial: 0 } },
+  ];
+  await page.evaluate((value) => {
+    localStorage.setItem('lotteryStack.scenarios', JSON.stringify(value));
+    localStorage.setItem('lotteryStack.startChoices', JSON.stringify({ risk: 'steady', legacy: 'no', ppli: 'not_now', purchase: 'later' }));
+  }, scenarios);
+  await page.reload();
+  await page.getByRole('button', { name: 'Compare & decide', exact: true }).click();
+  await expect(page.getByText('Scenario A fits your choices best')).toBeVisible();
+
+  await startHere(page);
+  await page.getByRole('button', { name: /Keep growing/ }).click();
+  await page.getByRole('button', { name: 'Use this starting plan' }).click();
+  await page.waitForTimeout(150);
+  expect((await stored<{ risk: string }>(page, 'lotteryStack.startChoices')).risk).toBe('growth');
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).dial).toBe(0);
+
+  await page.evaluate((value) => localStorage.setItem('lotteryStack.scenarios', JSON.stringify(value)), scenarios);
+  await page.reload();
+  await page.getByRole('button', { name: 'Compare & decide', exact: true }).click();
+  await expect(page.getByText('Scenario B fits your choices best')).toBeVisible();
+});
+
+test('discard after reload requires confirmation and restores active inputs and preferences', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await page.getByLabel('Winning amount', { exact: true }).fill('20000000');
+  await page.getByRole('button', { name: /Keep growing/ }).click();
+  await page.getByRole('button', { name: '$0 for now', exact: true }).click();
+  await expect(page.getByText(/Draft saved in this browser/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Winning amount', { exact: true })).toHaveValue('20000000');
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).amount).toBe(100000000);
+  expect((await stored<{ risk: string }>(page, 'lotteryStack.startChoices')).risk).toBe('balanced');
+
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await page.getByRole('button', { name: 'Discard draft and use my active plan' }).click();
+  expect(await stored(page, 'lotteryStack.startDraft')).not.toBeNull();
+  await expect(page.getByLabel('Winning amount', { exact: true })).toHaveValue('20000000');
+
+  await discardDraft(page);
+  await expect(page.getByLabel('Winning amount', { exact: true })).toHaveValue('100000000');
+  await expect(page.getByLabel('Yearly spending amount', { exact: true })).toHaveValue('500000');
+  expect(await stored(page, 'lotteryStack.startDraft')).toBeNull();
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).amount).toBe(100000000);
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).spend).toBe(500000);
+  expect((await stored<{ risk: string }>(page, 'lotteryStack.startChoices')).risk).toBe('balanced');
+  await expect(page.getByRole('button', { name: /Stay balanced/ })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('advisor summary excludes unapplied draft amounts', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await page.locator('[data-tour="saveA"]').first().click();
+  await startHere(page);
+  await page.getByLabel('Winning amount', { exact: true }).fill('20000000');
+  await expect(page.getByText(/Draft saved in this browser/)).toBeVisible();
+  await page.getByRole('button', { name: 'Plan Summary', exact: true }).click();
+  const summary = await page.locator('main').innerText();
+  expect(summary).toContain('$100,000,000');
+  expect(summary).not.toContain('$20,000,000');
+});
+
+test('custom scenario names reach comparison and advisor notes', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await page.locator('[data-tour="saveA"]').first().click();
+  await page.getByRole('button', { name: 'Compare & decide', exact: true }).click();
+  await page.getByLabel('Name scenario A').fill('Conservative');
+  await page.getByLabel('Note for Scenario A').fill('Use this as the lower-risk comparison.');
+  await page.getByRole('button', { name: 'Plan Summary', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Scenario A — Conservative' })).toBeVisible();
+  await expect(page.getByText('Use this as the lower-risk comparison.')).toBeVisible();
+  await expect(page.getByText('Scenario A — Scenario A')).toHaveCount(0);
+});
+
+test('shared preview carries scenario name and note without applying them', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await page.locator('[data-tour="saveA"]').first().click();
+  await page.getByRole('button', { name: 'Compare & decide', exact: true }).click();
+  await page.getByLabel('Name scenario A').fill('Conservative');
+  await page.getByLabel('Note for Scenario A').fill('Why this setup needs advisor review.');
+  await page.getByRole('button', { name: 'Share proposed plan' }).click();
+  await expect(page.getByRole('button', { name: 'Link copied' })).toBeVisible();
+  const url = await page.evaluate(() => navigator.clipboard.readText());
+  await page.goto(url);
+  await page.reload();
+  const identity = page.getByTestId('shared-scenario-identity');
+  await expect(identity).toBeVisible();
+  await expect(identity).toContainText('Scenario A — Conservative');
+  await expect(identity).toContainText('Why this setup needs advisor review.');
+  await expect(identity).toContainText('Last edited:');
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).amount).toBe(100000000);
 });

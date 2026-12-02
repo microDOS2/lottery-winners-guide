@@ -1,10 +1,12 @@
 import { computeStack, fmtCompact, HORIZON, type Assumptions, type Inputs } from '../lib/calc';
+import type { SharedScenarioIdentity } from '../lib/share';
 
 interface Props {
   inputs: Inputs;
   assumptions: Assumptions;
   currentInputs: Inputs;
   currentAssumptions: Assumptions;
+  scenario?: SharedScenarioIdentity;
   invalid?: string;
   onUse: () => void;
   onKeep: () => void;
@@ -14,7 +16,7 @@ const withdrawalFor = (inputs: Inputs, result: ReturnType<typeof computeStack>) 
 const feesFor = (result: ReturnType<typeof computeStack>) => result.projection.reduce((sum, row) => sum + row.fees, 0);
 const delta = (value: number) => value === 0 ? '—' : `${value > 0 ? '+' : '−'}${fmtCompact(Math.abs(value))}`;
 
-export default function SharedPlanPreview({ inputs, assumptions, currentInputs, currentAssumptions, invalid, onUse, onKeep }: Props) {
+export default function SharedPlanPreview({ inputs, assumptions, currentInputs, currentAssumptions, scenario, invalid, onUse, onKeep }: Props) {
   if (invalid) {
     return (
       <section className="rounded-lg border border-destructive/40 bg-destructive/5 p-5" aria-labelledby="shared-plan-preview-title">
@@ -25,6 +27,8 @@ export default function SharedPlanPreview({ inputs, assumptions, currentInputs, 
     );
   }
 
+  const defaultScenarioName = scenario?.letter ? `Scenario ${scenario.letter}` : 'Shared scenario';
+  const scenarioDisplayName = scenario?.name && scenario.name !== defaultScenarioName ? `${defaultScenarioName} — ${scenario.name}` : scenario?.name || defaultScenarioName;
   const result = computeStack(inputs, assumptions);
   const currentResult = computeStack(currentInputs, currentAssumptions);
   const sharedComplete = result.missing.length === 0;
@@ -49,6 +53,13 @@ export default function SharedPlanPreview({ inputs, assumptions, currentInputs, 
           <button type="button" onClick={onKeep} className="rounded-md border border-input bg-card px-4 py-2 text-sm font-medium cursor-pointer">Keep my current plan</button>
         </div>
       </div>
+      {scenario && (scenario.name || scenario.note) && (
+        <div className="mt-4 rounded-md border border-border/60 bg-card p-3" data-testid="shared-scenario-identity">
+          <h4 className="text-sm font-semibold">{scenarioDisplayName}</h4>
+          {scenario.note && <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{scenario.note}</p>}
+          {scenario.updatedAt && <p className="mt-1 text-[12px] text-muted-foreground">Last edited: {new Date(scenario.updatedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}</p>}
+        </div>
+      )}
       <div className="mt-4 max-w-full overflow-x-auto rounded-md border border-border/60 bg-card">
         <table className="w-full min-w-[620px] text-sm">
           <thead>
