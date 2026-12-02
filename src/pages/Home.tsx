@@ -459,7 +459,8 @@ export default function Home() {
     const timer = window.setTimeout(() => first?.focus(), 0);
     return () => {
       window.clearTimeout(timer);
-      previous?.focus?.();
+      if (previous && previous !== document.body && previous.isConnected) previous.focus?.();
+      else document.querySelector<HTMLElement>('header button')?.focus({ preventScroll: true });
     };
   }, [welcomed]);
 
