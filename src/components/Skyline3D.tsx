@@ -80,7 +80,17 @@ export default function Skyline3D({ scenarios, milestones = ['Year 1', 'Year 10'
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.07;
-    controls.autoRotate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const updateMotionPreference = () => {
+      const reduced = motionQuery.matches || document.documentElement.classList.contains('motion-reduced');
+      controls.autoRotate = !reduced;
+      controls.enableDamping = !reduced;
+      if (reduced) controls.update();
+    };
+    updateMotionPreference();
+    const motionObserver = new MutationObserver(updateMotionPreference);
+    motionObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    motionQuery.addEventListener('change', updateMotionPreference);
     controls.autoRotateSpeed = 0.5;
     controls.maxPolarAngle = Math.PI / 2.2;
     controls.minDistance = 14;
@@ -166,6 +176,8 @@ export default function Skyline3D({ scenarios, milestones = ['Year 1', 'Year 10'
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', onResize);
+      motionObserver.disconnect();
+      motionQuery.removeEventListener('change', updateMotionPreference);
       controls.dispose();
       renderer.dispose();
       mount.removeChild(renderer.domElement);

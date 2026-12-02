@@ -8,12 +8,14 @@ import type { ScenarioWithResult } from '../lib/scenarioTypes';
 import { Crown, ArrowUpRight, Trash2 } from 'lucide-react';
 import type { ScenarioSlot } from './CalculatorView';
 import MissingChoices from '../components/MissingChoices';
+import ScenarioNoteEditor from '../components/ScenarioNoteEditor';
 
 interface Props {
   scenarios: (ScenarioSlot | null)[];
   asm: Assumptions;
   onUse: (i: number) => void;
   onDelete: (i: number) => void;
+  onNoteChange: (i: number, note: string) => void;
 }
 
 const LETTERS = 'ABCDE';
@@ -81,7 +83,7 @@ function MilestonePanel({ scenarios }: { scenarios: ScenarioWithResult[] }) {
   );
 }
 
-export default function CompareView({ scenarios, asm, onUse, onDelete }: Props) {
+export default function CompareView({ scenarios, asm, onUse, onDelete, onNoteChange }: Props) {
   const saved = useMemo(
     () => scenarios.map((s, i) => (s ? { letter: LETTERS[i], inputs: s.inputs, index: i } : null)).filter((s): s is { letter: string; inputs: Inputs; index: number } => !!s),
     [scenarios],
@@ -231,6 +233,9 @@ export default function CompareView({ scenarios, asm, onUse, onDelete }: Props) 
           )}
 
           <DeltaYearPanel scenarios={selectedResults} year={compareYear} setYear={setCompareYear} />
+          <div className="grid gap-3 md:grid-cols-2">
+            {selectedResults.map((s) => <ScenarioNoteEditor key={s.letter} slot={scenarios[s.index ?? 0]!} onChange={(note) => onNoteChange(s.index ?? 0, note)} />)}
+          </div>
           <MilestonePanel scenarios={selectedResults} />
 
           {showVisuals && <div className="hairline-card p-5" data-testid="scenario-trend"><h3 className="font-display text-lg font-semibold">{HORIZON}-year trend</h3><p className="mt-1 text-sm text-muted-foreground">The same scenarios as the decision table above. The starting plan is dashed; proposed scenarios are solid.</p><ScenarioLines scenarios={selectedResults} baselineLetter={leftLetter} /></div>}

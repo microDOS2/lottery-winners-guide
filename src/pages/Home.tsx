@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { DEFAULT_INPUTS, DEFAULT_ASSUMPTIONS, LEGACY_ASSUMPTIONS, computeStack, type Inputs, type Assumptions } from '../lib/calc';
+import { DEFAULT_INPUTS, DEFAULT_ASSUMPTIONS, LEGACY_ASSUMPTIONS, computeStack, setExactNumberDisplay, type Inputs, type Assumptions } from '../lib/calc';
 import { QUIZ } from '../lib/quiz';
 import CalculatorView, { type ScenarioSlot } from '../sections/CalculatorView';
 import GoalsView from '../sections/GoalsView';
@@ -18,6 +18,7 @@ import PlanSummary from '../sections/PlanSummary';
 import AnalysisView from '../sections/AnalysisView';
 import LegacyView from '../sections/LegacyView';
 import { normalizeEntities, type EntityItem } from '../lib/entities';
+import SharedPlanPreview from '../components/SharedPlanPreview';
 
 type View = 'calc' | 'lab' | 'library' | 'annuity' | 'guide' | 'glossary' | 'goals' | 'explain' | 'compare' | 'entities' | 'plan' | 'analysis' | 'legacy';
 
@@ -119,9 +120,15 @@ const NAV_TIP: Record<View, string> = {
   explain: 'The trade, the rates, and what each kind of plan gives up. Opens in a new tab, so this page stays where it is.',
 };
 
+interface SharedPreview { inputs: Inputs; assumptions: Assumptions }
+
+function loadSharedPreview(): SharedPreview | null {
+  const parsed = readHash();
+  if (!parsed?.inputs) return null;
+  return { inputs: normalizeInputs(parsed.inputs, false), assumptions: { ...DEFAULT_ASSUMPTIONS, ...(parsed.assumptions ?? {}) } };
+}
+
 function loadInputs(): Inputs {
-  const hash = readHash();
-  if (hash?.inputs) return normalizeInputs(hash.inputs, false);
   if (!schemaAllowsSaved()) return DEFAULT_INPUTS;
   try {
     const saved = localStorage.getItem('lotteryStack.inputs');
@@ -143,8 +150,6 @@ function loadInputs(): Inputs {
 }
 
 function loadAssumptions(): Assumptions {
-  const hash = readHash();
-  if (hash?.assumptions) return { ...DEFAULT_ASSUMPTIONS, ...hash.assumptions };
   if (!schemaAllowsSaved()) return DEFAULT_ASSUMPTIONS;
   try {
     const saved = localStorage.getItem('lotteryStack.assumptions');
@@ -170,6 +175,7 @@ export interface EngineNotice {
 export default function Home() {
   const [view, setView] = useState<View>(() => (explainSectionFromHash() !== null ? 'explain' : location.hash.startsWith('#s=') ? 'calc' : 'goals'));
   const [explainAt, setExplainAt] = useState<string | null>(() => explainSectionFromHash() || null);
+  const [sharedPreview, setSharedPreview] = useState<SharedPreview | null>(loadSharedPreview);
   const [inputs, setInputsRaw] = useState<Inputs>(loadInputs);
   const [asm, setAsm] = useState<Assumptions>(loadAssumptions);
   const [scenarios, setScenarios] = useState<(ScenarioSlot | null)[]>(() => {
@@ -186,6 +192,8 @@ export default function Home() {
             const r = computeStack(inputs, asmNow);
             return {
               name: s.name ?? 'Scenario',
+              note: s.note,
+              updatedAt: s.updatedAt,
               inputs,
               result: {
                 net: r.net, core: r.core, capacity: r.capacity,
@@ -201,8 +209,29 @@ export default function Home() {
   });
   const [notice, setNotice] = useState<EngineNotice | null>(null);
   const [touring, setTouring] = useState(false);
+  const clearSharedHash = () => {
+    if (location.hash.startsWith('#s=')) window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  };
+  const useSharedPlan = () => {
+    if (!sharedPreview) return;
+    setInputsRaw(sharedPreview.inputs);
+    setAsm(sharedPreview.assumptions);
+    setSharedPreview(null);
+    clearSharedHash();
+    setView('calc');
+  };
+  const keepCurrentPlan = () => {
+    setSharedPreview(null);
+    clearSharedHash();
+  };
   const [largeDisplay, setLargeDisplay] = useState(() => {
     try { return localStorage.getItem('lotteryStack.displayMode') === 'large'; } catch { return false; }
+  });
+  const [motionReduced, setMotionReduced] = useState(() => {
+    try { return localStorage.getItem('lotteryStack.motionMode') === 'reduced'; } catch { return false; }
+  });
+  const [exactNumbers, setExactNumbers] = useState(() => {
+    try { return localStorage.getItem('lotteryStack.exactNumbers') === '1'; } catch { return false; }
   });
   const [resetKey, setResetKey] = useState(0);
   const [entities, setEntitiesRaw] = useState<EntityItem[]>(() => {
@@ -233,6 +262,8 @@ export default function Home() {
       localStorage.setItem('lotteryStack.startChoices', JSON.stringify({ risk: 'balanced', legacy: 'unsure', ppli: 'not_now', purchase: 'later' }));
       localStorage.setItem('lotteryStack.sampleLoaded', '1');
     } catch { /* ignore */ }
+    setSharedPreview(null);
+    clearSharedHash();
     setInputsRaw(() => ({ ...DEFAULT_INPUTS, amount, basis: 'gross', filing: 'single', state: 'CO', target: 'WY', spend: 500_000, mode: 'balanced', dial: 50, adminFeeMode: 'basic', ppliEnabled: false, ppliFeeMode: 'none', ppliFee: 0, prFiling: 'pre2027', preMoveWindow: 'within10' }));
     dismissWelcome();
     setView('goals');
@@ -241,7 +272,7 @@ export default function Home() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('lotteryStack.scenarios', JSON.stringify(scenarios.map((s) => (s ? { name: s.name, inputs: s.inputs } : null))));
+      localStorage.setItem('lotteryStack.scenarios', JSON.stringify(scenarios.map((s) => (s ? { name: s.name, note: s.note ?? '', updatedAt: s.updatedAt, inputs: s.inputs } : null))));
       stampSchema();
     } catch { /* ignore */ }
   }, [scenarios]);
@@ -256,7 +287,18 @@ export default function Home() {
   }, [asm]);
   useEffect(() => {
     try { localStorage.setItem('lotteryStack.displayMode', largeDisplay ? 'large' : 'default'); } catch { /* ignore */ }
-  }, [largeDisplay]);
+    document.documentElement.classList.toggle('motion-reduced', motionReduced);
+  }, [largeDisplay, motionReduced]);
+  useEffect(() => {
+    try { localStorage.setItem('lotteryStack.motionMode', motionReduced ? 'reduced' : 'full'); } catch { /* ignore */ }
+  }, [motionReduced]);
+  useEffect(() => {
+    try { localStorage.setItem('lotteryStack.exactNumbers', exactNumbers ? '1' : '0'); } catch { /* ignore */ }
+  }, [exactNumbers]);
+
+  // Apply the display preference during render so amounts change on the same click
+  // and are already correct on the first paint after a reload.
+  setExactNumberDisplay(exactNumbers);
 
   const result = useMemo(() => computeStack(inputs, asm), [inputs, asm]);
 
@@ -265,6 +307,8 @@ export default function Home() {
     const r = computeStack(source, asm);
     const slot: ScenarioSlot = {
       name: `Scenario ${'ABCDE'[i]}`,
+      note: scenarios[i]?.note ?? '',
+      updatedAt: new Date().toISOString(),
       inputs: source,
       result: {
         net: r.net, core: r.core, capacity: r.capacity, stackEnd: r.stackEnd, advantage: r.advantage,
@@ -278,8 +322,13 @@ export default function Home() {
     const slot = scenarios[i];
     if (slot) setInputsRaw(slot.inputs);
   };
+  const updateScenarioNote = (i: number, note: string) => {
+    setScenarios((prev) => prev.map((s, j) => j === i && s ? { ...s, note, updatedAt: new Date().toISOString() } : s));
+  };
 
   const resetAll = () => {
+    setSharedPreview(null);
+    clearSharedHash();
     setInputsRaw(DEFAULT_INPUTS);
     setAsm(DEFAULT_ASSUMPTIONS);
     setScenarios([null, null, null, null, null]);
@@ -288,6 +337,8 @@ export default function Home() {
 
   const globalReset = () => {
     if (!window.confirm('Start completely over? This clears your numbers, quiz answers, saved scenarios, and layout. It cannot be undone.')) return;
+    setSharedPreview(null);
+    clearSharedHash();
     setInputsRaw(DEFAULT_INPUTS);
     setAsm(DEFAULT_ASSUMPTIONS);
     setScenarios([null, null, null, null, null]);
@@ -296,8 +347,10 @@ export default function Home() {
     setView('goals');
     setEntitiesRaw([]);
     setLargeDisplay(false);
+    setMotionReduced(false);
+    setExactNumbers(false);
     try {
-      ['lotteryStack.inputs', 'lotteryStack.assumptions', 'lotteryStack.scenarios', 'lotteryStack.quizAnswers', 'lotteryStack.layout', 'lotteryStack.layoutMode', 'lotteryStack.controlMode', 'lotteryStack.entities', 'lotteryStack.drawPatterns', 'lotteryStack.scenarioNames', 'lotteryStack.displayMode', 'lotteryStack.welcomed', 'lotteryStack.age', 'lotteryStack.startChoices', 'lotteryStack.sampleLoaded'].forEach((k) => localStorage.removeItem(k));
+      ['lotteryStack.inputs', 'lotteryStack.assumptions', 'lotteryStack.scenarios', 'lotteryStack.quizAnswers', 'lotteryStack.layout', 'lotteryStack.layoutMode', 'lotteryStack.controlMode', 'lotteryStack.entities', 'lotteryStack.drawPatterns', 'lotteryStack.scenarioNames', 'lotteryStack.displayMode', 'lotteryStack.motionMode', 'lotteryStack.exactNumbers', 'lotteryStack.welcomed', 'lotteryStack.age', 'lotteryStack.startChoices', 'lotteryStack.sampleLoaded'].forEach((k) => localStorage.removeItem(k));
     } catch { /* ignore */ }
     setResetKey((k) => k + 1);
   };
@@ -359,7 +412,7 @@ export default function Home() {
 
   return (
     <ExplainNav.Provider value={openExplain}>
-    <div className={`min-h-dvh ${largeDisplay ? 'display-large' : ''}`}>
+    <div className={`min-h-dvh ${largeDisplay ? 'display-large' : ''} ${exactNumbers ? 'exact-numbers' : ''}`}>
       <h1 className="sr-only">Lottery Winners guide — plan tax-free income and long-term compounding after a lottery win</h1>
       <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md no-print">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 md:px-6">
@@ -413,7 +466,7 @@ export default function Home() {
               </span>
             ))}
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <select
               aria-label="Try a sample by size"
               className="rounded-full border border-input bg-card px-2 py-1 text-[12px] font-medium"
@@ -454,6 +507,22 @@ export default function Home() {
               {largeDisplay ? 'Standard text' : 'Larger text'}
             </button>
             <button
+              type="button"
+              aria-pressed={exactNumbers}
+              onClick={() => setExactNumbers((v) => !v)}
+              className="rounded-full border border-input bg-card px-3 py-1 text-[12px] font-medium text-muted-foreground hover:border-primary hover:text-primary cursor-pointer"
+            >
+              {exactNumbers ? 'Compact numbers' : 'Exact numbers'}
+            </button>
+            <button
+              type="button"
+              aria-pressed={motionReduced}
+              onClick={() => setMotionReduced((v) => !v)}
+              className="rounded-full border border-input bg-card px-3 py-1 text-[12px] font-medium text-muted-foreground hover:border-primary hover:text-primary cursor-pointer"
+            >
+              {motionReduced ? 'Full motion' : 'Reduce motion'}
+            </button>
+            <button
               onClick={globalReset}
               className="rounded-full border border-input bg-card px-3 py-1 text-[12px] font-medium text-muted-foreground hover:border-destructive hover:text-destructive cursor-pointer"
             >
@@ -464,6 +533,7 @@ export default function Home() {
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-8 md:px-6">
+        {view === 'calc' && sharedPreview && <div className="mb-6"><SharedPlanPreview inputs={sharedPreview.inputs} assumptions={sharedPreview.assumptions} onUse={useSharedPlan} onKeep={keepCurrentPlan} /></div>}
         {view === 'calc' && (
           <CalculatorView
             entities={entities}
@@ -491,6 +561,7 @@ export default function Home() {
             asm={asm}
             onUse={(i) => { loadScenario(i); setView('calc'); }}
             onDelete={(i) => setScenarios((prev) => prev.map((s, j) => (j === i ? null : s)))}
+            onNoteChange={updateScenarioNote}
           />
         )}
         {view === 'goals' && (

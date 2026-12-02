@@ -3,7 +3,13 @@ import { federalTax, stateByCode, STD_DEDUCTION_2026, type Filing } from './taxd
 export const fmt = (n: number, digits = 0): string =>
   '$' + n.toLocaleString(undefined, { maximumFractionDigits: digits });
 
+let exactNumberDisplay = false;
+export function setExactNumberDisplay(value: boolean): void {
+  exactNumberDisplay = value;
+}
+
 export const fmtCompact = (n: number): string => {
+  if (exactNumberDisplay) return fmt(n);
   const abs = Math.abs(n);
   const sign = n < 0 ? '-' : '';
   if (abs >= 1e9) return `${sign}$${(abs / 1e9).toFixed(2)}B`;
