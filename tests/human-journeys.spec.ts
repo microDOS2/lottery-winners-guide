@@ -421,3 +421,39 @@ test('long Unicode identity and all sharing actions fit a 320px viewport', async
   expect(buttons.every((button) => button.left >= 0 && button.right <= 321)).toBe(true);
   await context.close();
 });
+
+
+test('operating-system reduced motion disables CSS transitions and animations', async ({ browser }) => {
+  const context = await browser.newContext({ reducedMotion: 'reduce' });
+  const page = await context.newPage();
+  await page.goto('./');
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('lotteryStack.welcomed', '1');
+  });
+  await page.reload();
+  const styles = await page.locator('button').evaluateAll((buttons) => buttons.map((button) => {
+    const style = getComputedStyle(button);
+    return { transition: style.transitionDuration, animation: style.animationName };
+  }));
+  expect(styles.every((style) => style.transition === '0s' && style.animation === 'none')).toBe(true);
+  await context.close();
+});
+
+test('welcome traps focus and returns it to the first site control on close', async ({ page }) => {
+  await page.goto('./');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  const dialog = page.getByRole('dialog', { name: 'Welcome' });
+  await expect(dialog).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try a sample $100M' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.getByRole('button', { name: 'Start with my own numbers' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Try a sample $100M' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Lottery Winners guide/ })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Start here', exact: true })).toBeFocused();
+});
