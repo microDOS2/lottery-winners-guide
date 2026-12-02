@@ -598,7 +598,7 @@ export default function Home() {
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-8 md:px-6">
-        {view === 'calc' && sharedPreview && <div className="mb-6"><SharedPlanPreview inputs={sharedPreview.inputs} assumptions={sharedPreview.assumptions} currentInputs={inputs} currentAssumptions={asm} scenario={sharedPreview.scenario} invalid={sharedPreview.invalid} canSaveNew={scenarios.some((scenario) => !scenario)} onUse={useSharedPlan} onUseAndSave={useAndSaveSharedPlan} onKeep={keepCurrentPlan} /></div>}
+        {view === 'calc' && sharedPreview && <div className="mb-6"><SharedPlanPreview inputs={sharedPreview.inputs} assumptions={sharedPreview.assumptions} currentInputs={inputs} currentAssumptions={asm} scenario={sharedPreview.scenario} invalid={sharedPreview.invalid} canSaveNew={scenarios.some((scenario) => !scenario)} nextScenarioLetter={'ABCDE'[scenarios.findIndex((scenario) => !scenario)]} onUse={useSharedPlan} onUseAndSave={useAndSaveSharedPlan} onKeep={keepCurrentPlan} onReviewScenarios={() => setView('compare')} /></div>}
         {view === 'calc' && (
           <CalculatorView
             entities={entities}
@@ -620,6 +620,12 @@ export default function Home() {
           />
         )}
         {view === 'lab' && <LabView inputs={inputs} setInputs={setInputs} asm={asm} />}
+        {view === 'compare' && sharedPreview && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-primary/40 bg-accent p-3 text-sm">
+            <span>Your shared preview is still here. Review or delete a scenario, then return when you are ready.</span>
+            <button type="button" onClick={() => setView('calc')} className="rounded-md border border-primary bg-card px-3 py-1.5 font-medium text-primary cursor-pointer">Back to shared preview</button>
+          </div>
+        )}
         {view === 'compare' && (
           <CompareView
             scenarios={scenarios}

@@ -9,16 +9,18 @@ interface Props {
   scenario?: SharedScenarioIdentity;
   invalid?: string;
   canSaveNew: boolean;
+  nextScenarioLetter?: string;
   onUse: () => void;
   onUseAndSave: () => void;
   onKeep: () => void;
+  onReviewScenarios: () => void;
 }
 
 const withdrawalFor = (inputs: Inputs, result: ReturnType<typeof computeStack>) => result.plannedDrawY2 > 0 ? result.plannedDrawY2 : inputs.spend;
 const feesFor = (result: ReturnType<typeof computeStack>) => result.projection.reduce((sum, row) => sum + row.fees, 0);
 const delta = (value: number) => value === 0 ? '—' : `${value > 0 ? '+' : '−'}${fmtCompact(Math.abs(value))}`;
 
-export default function SharedPlanPreview({ inputs, assumptions, currentInputs, currentAssumptions, scenario, invalid, canSaveNew, onUse, onUseAndSave, onKeep }: Props) {
+export default function SharedPlanPreview({ inputs, assumptions, currentInputs, currentAssumptions, scenario, invalid, canSaveNew, nextScenarioLetter, onUse, onUseAndSave, onKeep, onReviewScenarios }: Props) {
   if (invalid) {
     return (
       <section className="rounded-lg border border-destructive/40 bg-destructive/5 p-5" aria-labelledby="shared-plan-preview-title">
@@ -52,9 +54,14 @@ export default function SharedPlanPreview({ inputs, assumptions, currentInputs, 
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={onUse} className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground cursor-pointer">Use this shared plan</button>
-          <button type="button" onClick={onUseAndSave} disabled={!canSaveNew} title={canSaveNew ? 'Apply the plan and preserve its identity in the first empty scenario slot.' : 'All five scenario slots are full. Delete a scenario before saving another.'} className="rounded-md border border-primary bg-primary/10 px-4 py-2 text-sm font-medium text-primary cursor-pointer disabled:cursor-not-allowed disabled:opacity-50">Use and save as a new scenario</button>
+          <button type="button" onClick={onUseAndSave} disabled={!canSaveNew} title={canSaveNew ? 'Apply the plan and preserve its identity in the first empty scenario slot.' : 'All five scenario slots are full. Delete a scenario before saving another.'} className="rounded-md border border-primary bg-primary/10 px-4 py-2 text-sm font-medium text-primary cursor-pointer disabled:cursor-not-allowed disabled:opacity-50">{canSaveNew && nextScenarioLetter ? `Use and save as Scenario ${nextScenarioLetter}` : 'Use and save as a new scenario'}</button>
           <button type="button" onClick={onKeep} className="rounded-md border border-input bg-card px-4 py-2 text-sm font-medium cursor-pointer">Keep my current plan</button>
-          {!canSaveNew && <p className="w-full text-[12px] text-muted-foreground">All five scenario slots are full. You can still use the plan without saving it, or keep your current plan.</p>}
+          {!canSaveNew && (
+            <div className="w-full">
+              <p className="text-[12px] text-muted-foreground">All five scenario slots are full. You can still use the plan without saving it, or keep your current plan.</p>
+              <button type="button" onClick={onReviewScenarios} className="mt-2 rounded-md border border-input bg-card px-3 py-2 text-sm font-medium text-primary cursor-pointer">Review saved scenarios</button>
+            </div>
+          )}
         </div>
       </div>
       {scenario && (scenario.name || scenario.note) && (
