@@ -65,9 +65,12 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
     .filter((x): x is { s: ScenarioSlot; i: number } => x.s !== null);
   const notedScenarios = savedScenarios.filter(({ s }) => Boolean(s.note?.trim()));
   const LETTERS = 'ABCDE';
+  let customScenarioNames: Record<string, string> = {};
+  try { customScenarioNames = JSON.parse(localStorage.getItem('lotteryStack.scenarioNames') ?? '{}'); } catch { /* use scenario slot names */ }
   const scenarioDisplayName = (s: ScenarioSlot, i: number) => {
-    const defaultName = `Scenario ${LETTERS[i]}`;
-    const customName = s.name?.trim();
+    const letter = LETTERS[i];
+    const defaultName = `Scenario ${letter}`;
+    const customName = customScenarioNames[letter]?.trim() || s.name?.trim();
     return customName && customName !== defaultName ? `${defaultName} — ${customName}` : defaultName;
   };
 

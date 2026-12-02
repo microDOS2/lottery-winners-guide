@@ -1,10 +1,18 @@
 import type { Assumptions, Inputs } from './calc';
 import { STATES } from './taxdata';
 
+export interface SharedScenarioIdentity {
+  letter?: string;
+  name?: string;
+  note?: string;
+  updatedAt?: string;
+}
+
 export interface SharePayload {
   v?: number;
   inputs?: Partial<Inputs>;
   assumptions?: Partial<Assumptions>;
+  scenario?: SharedScenarioIdentity;
 }
 
 /** Encode JSON as UTF-8 before base64 so custom event names can contain any language or emoji. */
@@ -72,6 +80,16 @@ export function sharedPayloadError(payload: SharePayload): string | null {
   if (inputs.residency !== undefined && !['none', 'stay', 'second', 'move', 'pr'].includes(inputs.residency)) return 'The shared residency choice is not recognized.';
   if (inputs.adminFeeMode !== undefined && !['unset', 'none', 'basic', 'full', 'complex', 'custom'].includes(inputs.adminFeeMode)) return 'The shared annual-cost scenario is not recognized.';
   if (inputs.ppliFeeMode !== undefined && !['unset', 'none', 'rate', 'fixed'].includes(inputs.ppliFeeMode)) return 'The shared insurance-charge scenario is not recognized.';
+
+  if (payload.scenario !== undefined) {
+    const scenario = payload.scenario;
+    if (!scenario || typeof scenario !== 'object' || Array.isArray(scenario)) return 'The shared scenario name or note is not readable.';
+    for (const key of ['letter', 'name', 'note', 'updatedAt'] as const) {
+      if (scenario[key] !== undefined && typeof scenario[key] !== 'string') return 'The shared scenario name or note is not readable.';
+    }
+    if ((scenario.name?.length ?? 0) > 200 || (scenario.note?.length ?? 0) > 20_000) return 'The shared scenario name or note is too long.';
+    if (scenario.updatedAt && Number.isNaN(Date.parse(scenario.updatedAt))) return 'The shared scenario date is not readable.';
+  }
 
   if (payload.assumptions !== undefined) {
     if (!payload.assumptions || typeof payload.assumptions !== 'object' || Array.isArray(payload.assumptions)) return 'The shared assumptions are not readable.';

@@ -127,7 +127,7 @@ const NAV_TIP: Record<View, string> = {
   explain: 'The trade, the rates, and what each kind of plan gives up. Opens in a new tab, so this page stays where it is.',
 };
 
-interface SharedPreview { inputs: Inputs; assumptions: Assumptions; invalid?: string }
+interface SharedPreview { inputs: Inputs; assumptions: Assumptions; scenario?: SharePayload['scenario']; invalid?: string }
 
 function loadSharedPreview(): SharedPreview | null {
   if (!location.hash.startsWith('#s=')) return null;
@@ -143,6 +143,7 @@ function loadSharedPreview(): SharedPreview | null {
   return {
     inputs: normalizeInputs(parsed.inputs, false),
     assumptions: { ...DEFAULT_ASSUMPTIONS, ...(parsed.assumptions ?? {}) },
+    scenario: parsed.scenario,
     invalid: validationError ? `This shared link contains invalid values (${validationError}) Your current plan has not been changed. Ask the sender for a new link, or keep your current plan.` : undefined,
   };
 }
@@ -559,7 +560,7 @@ export default function Home() {
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-8 md:px-6">
-        {view === 'calc' && sharedPreview && <div className="mb-6"><SharedPlanPreview inputs={sharedPreview.inputs} assumptions={sharedPreview.assumptions} currentInputs={inputs} currentAssumptions={asm} invalid={sharedPreview.invalid} onUse={useSharedPlan} onKeep={keepCurrentPlan} /></div>}
+        {view === 'calc' && sharedPreview && <div className="mb-6"><SharedPlanPreview inputs={sharedPreview.inputs} assumptions={sharedPreview.assumptions} currentInputs={inputs} currentAssumptions={asm} scenario={sharedPreview.scenario} invalid={sharedPreview.invalid} onUse={useSharedPlan} onKeep={keepCurrentPlan} /></div>}
         {view === 'calc' && (
           <CalculatorView
             entities={entities}

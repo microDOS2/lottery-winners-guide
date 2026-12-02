@@ -134,7 +134,14 @@ export default function CompareView({ scenarios, asm, onUse, onDelete, onNoteCha
   const shareProposed = async () => {
     const scenario = rightScenario ?? leftScenario;
     if (!scenario) return;
-    const url = `${location.origin}${location.pathname}#s=${encodeSharePayload({ v: 3, inputs: scenario.inputs, assumptions: asm })}`;
+    const slot = scenarios[scenario.index ?? 0];
+    const identity = {
+      letter: scenario.letter,
+      name: names[scenario.letter]?.trim() || slot?.name,
+      note: slot?.note,
+      updatedAt: slot?.updatedAt,
+    };
+    const url = `${location.origin}${location.pathname}#s=${encodeSharePayload({ v: 3, inputs: scenario.inputs, assumptions: asm, scenario: identity })}`;
     try { await navigator.clipboard.writeText(url); } catch { /* clipboard blocked */ }
     setCopied(true);
     setTimeout(() => setCopied(false), 1600);
