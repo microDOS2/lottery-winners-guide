@@ -379,7 +379,7 @@ export default function StrategyView({ inputs, setInputs, asm, onUse }: Props) {
               </div>
 
               {/* What On actually does, in plain words with the real numbers */}
-              <p className="mt-3 text-[15px] leading-relaxed">
+              <div className="mt-3 text-[15px] leading-relaxed">
                 <span className="font-medium">What On does. </span>
                 {ON_DOES[s.id]}{' '}
                 {noChange
@@ -390,7 +390,7 @@ export default function StrategyView({ inputs, setInputs, asm, onUse }: Props) {
                       {' · '}30-year balance <span className="font-num">{fmt(fx.endOff)}</span> → <span className="font-num">{fmt(fx.endOn)}</span>
                       <div className="mt-1 text-muted-foreground">{MECHANISM[s.id]}</div>
                     </div>}
-              </p>
+              </div>
 
               {/* Why this card is being suggested, from saved quiz answers */}
               {whyLines.length > 0 && (

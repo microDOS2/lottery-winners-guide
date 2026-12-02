@@ -3,7 +3,7 @@ import { computeStack, fmt, fmtCompact, HORIZON, type Assumptions, type Inputs }
 import { STATES } from '../lib/taxdata';
 import { Chips, Stat } from '../components/widgets';
 import { TaxBreakdown, type ScenarioSlot } from './CalculatorView';
-import { ADMIN_PRESETS, adminTotal } from '../lib/fees';
+import { ADMIN_LINES, ADMIN_PRESETS, adminTotal, type AdminItems } from '../lib/fees';
 
 interface Props {
   inputs: Inputs;
@@ -25,6 +25,32 @@ type Purchase = 'now' | 'later';
 type Charge = '0.005' | '0.008' | '0.012' | 'fixed';
 interface Choices { risk: Risk | null; legacy: Legacy | null; ppli: PpliChoice | null; purchase: Purchase | null; charge: Charge | null }
 const EMPTY_CHOICES: Choices = { risk: null, legacy: null, ppli: null, purchase: null, charge: null };
+const ZERO_ADMIN_ITEMS: AdminItems = { trustee: 0, cpa: 0, legal: 0, entity: 0, reporting: 0 };
+
+interface StartDraft {
+  inputs: Inputs;
+  spendTouched: boolean;
+  savedAt: string;
+}
+
+function loadStartDraft(activeInputs: Inputs): StartDraft | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem('lotteryStack.startDraft') ?? 'null');
+    if (!saved?.inputs || typeof saved.savedAt !== 'string') return null;
+    return {
+      inputs: {
+        ...activeInputs,
+        ...saved.inputs,
+        manual: { ...activeInputs.manual, ...(saved.inputs.manual ?? {}) },
+        adminFeeItems: { ...activeInputs.adminFeeItems, ...(saved.inputs.adminFeeItems ?? {}) },
+        drawOverrides: { ...(saved.inputs.drawOverrides ?? {}) },
+        drawEvents: { ...(saved.inputs.drawEvents ?? {}) },
+      },
+      spendTouched: Boolean(saved.spendTouched),
+      savedAt: saved.savedAt,
+    };
+  } catch { return null; }
+}
 
 function loadChoices(): Choices {
   try {
@@ -33,22 +59,64 @@ function loadChoices(): Choices {
   } catch { return EMPTY_CHOICES; }
 }
 
-export default function GoalsView({ inputs, setInputs, asm, saveScenario, onApplyScenario, onCompareScenario, onStartOver, onOpenLibrary }: Props) {
+export default function GoalsView({ inputs: activeInputs, setInputs, asm, saveScenario, onApplyScenario, onCompareScenario, onStartOver, onOpenLibrary }: Props) {
+  const [initialDraft] = useState<StartDraft | null>(() => loadStartDraft(activeInputs));
+  const [inputs, setDraftInputs] = useState<Inputs>(() => initialDraft?.inputs ?? activeInputs);
   const [choices, setChoices] = useState<Choices>(loadChoices);
-  const [spendTouched, setSpendTouched] = useState(inputs.spend > 0);
+  const [spendTouched, setSpendTouched] = useState(() => {
+    if (initialDraft) return initialDraft.spendTouched;
+    try { return localStorage.getItem('lotteryStack.startSpendTouched') === '1' || activeInputs.spend > 0; } catch { return activeInputs.spend > 0; }
+  });
+  const [draftDirty, setDraftDirty] = useState(Boolean(initialDraft));
+  const [draftSavedAt, setDraftSavedAt] = useState<string | null>(initialDraft?.savedAt ?? null);
   const [isSample] = useState(() => localStorage.getItem('lotteryStack.sampleLoaded') === '1');
 
   useEffect(() => {
     try { localStorage.setItem('lotteryStack.startChoices', JSON.stringify(choices)); } catch { /* ignore */ }
   }, [choices]);
 
-  const choose = <K extends keyof Choices>(key: K, value: Choices[K]) => setChoices((prev) => ({ ...prev, [key]: value }));
-  const setNum = (key: 'amount' | 'spend' | 'entity4' | 'ppliFee', value: number) => setInputs((prev) => ({ ...prev, [key]: value }));
+  useEffect(() => {
+    if (!draftDirty) return;
+    const savedAt = draftSavedAt ?? new Date().toISOString();
+    try {
+      localStorage.setItem('lotteryStack.startDraft', JSON.stringify({ version: 1, inputs, spendTouched, savedAt }));
+      localStorage.setItem('lotteryStack.startSpendTouched', spendTouched ? '1' : '0');
+    } catch { /* ignore */ }
+  }, [inputs, choices, spendTouched, draftDirty, draftSavedAt]);
+
+  const updateDraft = (fn: (prev: Inputs) => Inputs) => {
+    setDraftDirty(true);
+    setDraftSavedAt(new Date().toISOString());
+    setDraftInputs(fn);
+  };
+  const choose = <K extends keyof Choices>(key: K, value: Choices[K]) => {
+    setDraftDirty(true);
+    setDraftSavedAt(new Date().toISOString());
+    setChoices((prev) => ({ ...prev, [key]: value }));
+  };
+  const markSpendTouched = () => {
+    setSpendTouched(true);
+    setDraftDirty(true);
+    setDraftSavedAt(new Date().toISOString());
+    try { localStorage.setItem('lotteryStack.startSpendTouched', '1'); } catch { /* ignore */ }
+  };
+  const setNum = (key: 'amount' | 'spend' | 'entity4' | 'ppliFee', value: number) => updateDraft((prev) => ({ ...prev, [key]: value }));
   const applyAdminMode = (mode: Inputs['adminFeeMode']) => {
     const items = mode === 'basic' || mode === 'full' || mode === 'complex'
       ? ADMIN_PRESETS[mode].items
-      : { trustee: 0, cpa: 0, legal: 0, entity: 0, reporting: 0 };
-    setInputs((prev) => ({ ...prev, adminFeeMode: mode, adminFeeItems: items, annualAdmin: mode === 'basic' || mode === 'full' || mode === 'complex' ? adminTotal(items) : 0 }));
+      : mode === 'custom' ? (inputs.adminFeeItems ?? ZERO_ADMIN_ITEMS) : ZERO_ADMIN_ITEMS;
+    updateDraft((prev) => ({ ...prev, adminFeeMode: mode, adminFeeItems: items, annualAdmin: adminTotal(items) }));
+  };
+  const updateCustomAdmin = (key: keyof AdminItems, value: number) => {
+    updateDraft((prev) => {
+      const items = { ...ZERO_ADMIN_ITEMS, ...(prev.adminFeeItems ?? {}), [key]: Math.max(0, value) };
+      return { ...prev, adminFeeMode: 'custom', adminFeeItems: items, annualAdmin: adminTotal(items) };
+    });
+  };
+  const clearStartDraft = () => {
+    try { localStorage.removeItem('lotteryStack.startDraft'); } catch { /* ignore */ }
+    setDraftDirty(false);
+    setDraftSavedAt(null);
   };
   const taxResult = useMemo(() => computeStack(inputs, asm), [inputs, asm]);
 
@@ -88,7 +156,8 @@ export default function GoalsView({ inputs, setInputs, asm, saveScenario, onAppl
     !spendTouched ? 'your yearly spending choice' : null,
     !choices.risk ? 'your market-comfort choice' : null,
     candidateInputs.adminFeeMode === 'unset' ? 'an annual-cost scenario' : null,
-    inputs.mode === 'manual' && inputs.manual.a + inputs.manual.b + inputs.manual.c <= 0 ? 'your investment mix' : null,
+    candidateInputs.adminFeeMode === 'custom' && adminTotal(candidateInputs.adminFeeItems ?? ZERO_ADMIN_ITEMS) <= 0 ? 'your itemized annual costs' : null,
+    candidateInputs.mode === 'manual' && candidateInputs.manual.a + candidateInputs.manual.b + candidateInputs.manual.c <= 0 ? 'your investment mix' : null,
     !choices.purchase ? 'your purchase-timing choice' : null,
     choices.purchase === 'now' && inputs.entity4 <= 0 ? 'the year-1 purchase amount' : null,
     !choices.legacy ? 'your answer about money after death' : null,
@@ -98,7 +167,10 @@ export default function GoalsView({ inputs, setInputs, asm, saveScenario, onAppl
   ].filter(Boolean) as string[];
   const complete = missing.length === 0;
 
-  const apply = () => setInputs(() => candidateInputs);
+  const apply = () => {
+    clearStartDraft();
+    setInputs(() => candidateInputs);
+  };
   const usePlan = () => {
     if (!complete) return;
     apply();
@@ -119,6 +191,11 @@ export default function GoalsView({ inputs, setInputs, asm, saveScenario, onAppl
         <h2 className="mt-3 font-display text-3xl font-semibold">Start with the life you want. <span className="sig-italic">We’ll show you how the money could support it.</span></h2>
         <p className="mt-3 max-w-[70ch] text-[15px] leading-relaxed text-muted-foreground">Answer only what you know. Nothing is selected or applied automatically. You can review the numbers, compare alternatives, or fine-tune every assumption before deciding.</p>
         {isSample && <p className="mt-3 rounded-md bg-accent px-3 py-2 text-sm text-accent-foreground">Example loaded. Change anything to make it yours; the plan is not applied until you choose a button at the end.</p>}
+        {draftDirty && draftSavedAt && (
+          <p role="status" className="mt-3 text-[13px] text-muted-foreground">
+            Draft saved in this browser · {new Date(draftSavedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}. Your active plan stays unchanged until you choose <strong>Use this starting plan</strong> or <strong>Compare alternatives</strong>.
+          </p>
+        )}
         <button type="button" onClick={onStartOver} className="mt-4 rounded-md border border-primary bg-primary/10 px-4 py-2 text-sm font-medium text-primary cursor-pointer">Clear and start over</button>
       </header>
 
@@ -129,14 +206,14 @@ export default function GoalsView({ inputs, setInputs, asm, saveScenario, onAppl
           </label>
           <Chips chips={[{ label: '$5M', value: 5000000 }, { label: '$18M', value: 18000000 }, { label: '$100M', value: 100000000 }]} value={inputs.amount} onChange={(v) => setNum('amount', v)} hint="Use the cash option, not the advertised annuity jackpot." />
           <div className="flex gap-2">
-            <button type="button" onClick={() => setInputs((p) => ({ ...p, basis: 'gross' }))} className={`flex-1 rounded-md border px-3 py-2 text-sm cursor-pointer ${inputs.basis === 'gross' ? 'border-primary bg-accent font-medium' : 'border-input text-muted-foreground'}`}>Before tax</button>
-            <button type="button" onClick={() => setInputs((p) => ({ ...p, basis: 'net' }))} className={`flex-1 rounded-md border px-3 py-2 text-sm cursor-pointer ${inputs.basis === 'net' ? 'border-primary bg-accent font-medium' : 'border-input text-muted-foreground'}`}>Already after tax</button>
+            <button type="button" onClick={() => updateDraft((p) => ({ ...p, basis: 'gross' }))} className={`flex-1 rounded-md border px-3 py-2 text-sm cursor-pointer ${inputs.basis === 'gross' ? 'border-primary bg-accent font-medium' : 'border-input text-muted-foreground'}`}>Before tax</button>
+            <button type="button" onClick={() => updateDraft((p) => ({ ...p, basis: 'net' }))} className={`flex-1 rounded-md border px-3 py-2 text-sm cursor-pointer ${inputs.basis === 'net' ? 'border-primary bg-accent font-medium' : 'border-input text-muted-foreground'}`}>Already after tax</button>
           </div>
           <label className="block text-sm font-medium">State where you live now
-            <select value={inputs.state} onChange={(e) => setInputs((p) => ({ ...p, state: e.target.value }))} className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-normal">{STATES.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}</select>
+            <select value={inputs.state} onChange={(e) => updateDraft((p) => ({ ...p, state: e.target.value }))} className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-normal">{STATES.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}</select>
           </label>
           <label className="block text-sm font-medium">Tax filing status
-            <select value={inputs.filing} onChange={(e) => setInputs((p) => ({ ...p, filing: e.target.value as Inputs['filing'] }))} className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-normal"><option value="">Not selected</option><option value="single">Single</option><option value="mfj">Married filing jointly</option></select>
+            <select value={inputs.filing} onChange={(e) => updateDraft((p) => ({ ...p, filing: e.target.value as Inputs['filing'] }))} className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-normal"><option value="">Not selected</option><option value="single">Single</option><option value="mfj">Married filing jointly</option></select>
           </label>
         </div>
         <TaxBreakdown inp={inputs} r={taxResult} />
@@ -145,9 +222,9 @@ export default function GoalsView({ inputs, setInputs, asm, saveScenario, onAppl
       <StartSection step="2" title="The life you want the money to support" purpose="A few high-impact choices. There is no long questionnaire and no automatic recommendation.">
         <div className="hairline-card space-y-4 p-5">
           <label className="block text-sm font-medium">Yearly spending amount
-            <input type="number" min={0} step={1000} value={inputs.spend || ''} onChange={(e) => { setSpendTouched(true); setNum('spend', +e.target.value || 0); }} className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-num" />
+            <input type="number" min={0} step={1000} value={inputs.spend || ''} onChange={(e) => { markSpendTouched(); setNum('spend', +e.target.value || 0); }} className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-num" />
           </label>
-          <Chips chips={[{ label: '$0 for now', value: 0 }, { label: '$100K/yr', value: 100000 }, { label: '$400K/yr', value: 400000 }, { label: '$1M/yr', value: 1000000 }]} value={inputs.spend} onChange={(v) => { setSpendTouched(true); setNum('spend', v); }} hint="This is a target, not a forced withdrawal. Enter $0 deliberately if you want to let it grow." />
+          <Chips chips={[{ label: '$0 for now', value: 0 }, { label: '$100K/yr', value: 100000 }, { label: '$400K/yr', value: 400000 }, { label: '$1M/yr', value: 1000000 }]} value={inputs.spend} onChange={(v) => { markSpendTouched(); setNum('spend', v); }} hint="This is a target, not a forced withdrawal. Enter $0 deliberately if you want to let it grow." />
           <ChoicePrompt title="Major purchase planned within the next 12 months">
             <ChoiceButton selected={choices.purchase === 'later'} onClick={() => choose('purchase', 'later')}>No, or it is later — keep the money invested</ChoiceButton>
             <ChoiceButton selected={choices.purchase === 'now'} onClick={() => choose('purchase', 'now')}>Yes, within 12 months — set cash aside now</ChoiceButton>
@@ -215,6 +292,31 @@ export default function GoalsView({ inputs, setInputs, asm, saveScenario, onAppl
               <option value="custom">Build my own itemized estimate in Fine-tune</option>
             </select>
           </label>
+          {candidateInputs.adminFeeMode === 'custom' && (
+            <div className="mt-4 rounded-md border border-input p-4">
+              <h3 className="text-sm font-semibold">Itemized annual costs</h3>
+              <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">Enter at least one yearly amount to finish the custom estimate. For a deliberate $0 plan, choose the explicit $0 option above instead.</p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                {ADMIN_LINES.map(([key, label]) => {
+                  const items = candidateInputs.adminFeeItems ?? ZERO_ADMIN_ITEMS;
+                  return (
+                    <label key={key} className="text-[13px] font-medium">{label} ($/yr)
+                      <input
+                        aria-label={`Start here: ${label}`}
+                        type="number"
+                        min={0}
+                        step={500}
+                        value={items[key] || ''}
+                        onChange={(e) => updateCustomAdmin(key, +e.target.value || 0)}
+                        className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-num font-normal"
+                      />
+                    </label>
+                  );
+                })}
+              </div>
+              <p className="mt-3 text-sm font-medium">Custom annual total: <span className="font-num">{fmt(adminTotal(candidateInputs.adminFeeItems ?? ZERO_ADMIN_ITEMS))}</span></p>
+            </div>
+          )}
           <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">Choose a scenario or explicitly model $0. Nothing is selected for you.</p>
         </div>
         <div data-tour="result" className="hairline-card p-5">
