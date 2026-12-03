@@ -21,6 +21,7 @@ import { normalizeEntities, type EntityItem } from '../lib/entities';
 import { decodeSharePayload, sharedPayloadError, type SharePayload } from '../lib/share';
 import { ADMIN_PRESETS, adminTotal } from '../lib/fees';
 import SharedPlanPreview from '../components/SharedPlanPreview';
+import { CALCULATION_CHECK_STORAGE_KEY, formatCalculationCheck } from '../lib/assumptionSources';
 
 type View = 'calc' | 'lab' | 'library' | 'annuity' | 'guide' | 'glossary' | 'goals' | 'explain' | 'compare' | 'entities' | 'plan' | 'analysis' | 'legacy';
 
@@ -169,6 +170,15 @@ function loadInputs(): Inputs {
   return DEFAULT_INPUTS;
 }
 
+function loadLastCalculationCheck(): string | null {
+  try {
+    const saved = localStorage.getItem(CALCULATION_CHECK_STORAGE_KEY);
+    return saved && Number.isFinite(Date.parse(saved)) ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
 function loadAssumptions(): Assumptions {
   if (!schemaAllowsSaved()) return DEFAULT_ASSUMPTIONS;
   try {
@@ -198,6 +208,16 @@ export default function Home() {
   const [sharedPreview, setSharedPreview] = useState<SharedPreview | null>(loadSharedPreview);
   const [inputs, setInputsRaw] = useState<Inputs>(loadInputs);
   const [asm, setAsm] = useState<Assumptions>(loadAssumptions);
+  const [lastCalculationCheck, setLastCalculationCheck] = useState<string | null>(loadLastCalculationCheck);
+  const recordCalculationCheck = () => {
+    const checkedAt = new Date().toISOString();
+    setLastCalculationCheck(checkedAt);
+    try { localStorage.setItem(CALCULATION_CHECK_STORAGE_KEY, checkedAt); } catch { /* ignore */ }
+  };
+  const clearCalculationCheck = () => {
+    setLastCalculationCheck(null);
+    try { localStorage.removeItem(CALCULATION_CHECK_STORAGE_KEY); } catch { /* ignore */ }
+  };
   const [scenarios, setScenarios] = useState<(ScenarioSlot | null)[]>(() => {
     if (!schemaAllowsSaved()) return [null, null, null, null, null];
     try {
@@ -401,6 +421,7 @@ export default function Home() {
     setAsm(DEFAULT_ASSUMPTIONS);
     setScenarios([null, null, null, null, null]);
     setNotice(null);
+    clearCalculationCheck();
   };
 
   const globalReset = () => {
@@ -417,8 +438,9 @@ export default function Home() {
     setLargeDisplay(false);
     setMotionReduced(false);
     setExactNumbers(false);
+    clearCalculationCheck();
     try {
-      ['lotteryStack.inputs', 'lotteryStack.assumptions', 'lotteryStack.scenarios', 'lotteryStack.quizAnswers', 'lotteryStack.layout', 'lotteryStack.layoutMode', 'lotteryStack.controlMode', 'lotteryStack.entities', 'lotteryStack.drawPatterns', 'lotteryStack.scenarioNames', 'lotteryStack.displayMode', 'lotteryStack.motionMode', 'lotteryStack.exactNumbers', 'lotteryStack.welcomed', 'lotteryStack.age', 'lotteryStack.startChoices', 'lotteryStack.sampleLoaded', 'lotteryStack.startDraft', 'lotteryStack.startSpendTouched'].forEach((k) => localStorage.removeItem(k));
+      ['lotteryStack.inputs', 'lotteryStack.assumptions', 'lotteryStack.scenarios', 'lotteryStack.quizAnswers', 'lotteryStack.layout', 'lotteryStack.layoutMode', 'lotteryStack.controlMode', 'lotteryStack.entities', 'lotteryStack.drawPatterns', 'lotteryStack.scenarioNames', 'lotteryStack.displayMode', 'lotteryStack.motionMode', 'lotteryStack.exactNumbers', 'lotteryStack.welcomed', 'lotteryStack.age', 'lotteryStack.startChoices', 'lotteryStack.sampleLoaded', 'lotteryStack.startDraft', 'lotteryStack.startSpendTouched', CALCULATION_CHECK_STORAGE_KEY].forEach((k) => localStorage.removeItem(k));
     } catch { /* ignore */ }
     setResetKey((k) => k + 1);
   };
@@ -610,6 +632,8 @@ export default function Home() {
             setInputs={setInputs}
             asm={asm}
             setAsm={setAsm}
+            lastCalculationCheck={lastCalculationCheck}
+            onCalculationCheck={recordCalculationCheck}
             result={result}
             scenarios={scenarios}
             saveScenario={saveScenario}
@@ -689,7 +713,10 @@ export default function Home() {
             certified public accountants (CPAs), and fiduciaries before acting on anything here.
           </p>
           <p className="mt-2 font-mono text-[13.5px] uppercase tracking-wider text-muted-foreground/70">
-            Rates last verified: November 2026 · For personal use · v1.0
+            Rates reviewed: November 2026 · For personal use · v1.0
+          </p>
+          <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground" data-testid="footer-last-calculation-check">
+            Last calculation check: {lastCalculationCheck ? <time dateTime={lastCalculationCheck}>{formatCalculationCheck(lastCalculationCheck)}</time> : 'Not run yet'}
           </p>
         </div>
       </footer>

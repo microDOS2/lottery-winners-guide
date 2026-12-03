@@ -495,6 +495,45 @@ test('verification buttons pass all checks and restore reviewed assumptions', as
   expect((await stored<Assumptions>(page, 'lotteryStack.assumptions')).inflation).toBe(0.025);
 });
 
+test('verification buttons share a persistent calculation-check timestamp without changing the review date', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+
+  const panelTimestamp = page.getByTestId('panel-last-calculation-check');
+  const footerTimestamp = page.getByTestId('footer-last-calculation-check');
+  await expect(panelTimestamp).toHaveText('Last calculation check: Not run yet');
+  await expect(footerTimestamp).toHaveText('Last calculation check: Not run yet');
+
+  await page.getByRole('button', { name: 'Verify current numbers' }).click();
+  const first = await page.evaluate(() => localStorage.getItem('lotteryStack.lastCalculationCheck'));
+  expect(first).toBeTruthy();
+  expect(Number.isFinite(Date.parse(first!))).toBe(true);
+  await expect(panelTimestamp.locator('time')).toHaveAttribute('dateTime', first!);
+  await expect(footerTimestamp.locator('time')).toHaveAttribute('dateTime', first!);
+  const firstVisibleTimestamp = await panelTimestamp.textContent();
+  expect(firstVisibleTimestamp).toBe(await footerTimestamp.textContent());
+  await expect(page.getByText('Model assumptions reviewed: November 24, 2026')).toBeVisible();
+  await expect(page.getByText(/Rates reviewed: November 2026/)).toBeVisible();
+
+  await page.reload();
+  await fineTune(page);
+  await expect(panelTimestamp.locator('time')).toHaveAttribute('dateTime', first!);
+  await expect(footerTimestamp.locator('time')).toHaveAttribute('dateTime', first!);
+  expect(await panelTimestamp.textContent()).toBe(await footerTimestamp.textContent());
+
+  await page.waitForTimeout(1100);
+  await page.getByRole('button', { name: 'Update & verify' }).click();
+  const second = await page.evaluate(() => localStorage.getItem('lotteryStack.lastCalculationCheck'));
+  expect(second).toBeTruthy();
+  expect(second).not.toBe(first);
+  await expect(panelTimestamp.locator('time')).toHaveAttribute('dateTime', second!);
+  await expect(footerTimestamp.locator('time')).toHaveAttribute('dateTime', second!);
+  expect(await panelTimestamp.textContent()).toBe(await footerTimestamp.textContent());
+  expect(await panelTimestamp.textContent()).not.toBe(firstVisibleTimestamp);
+  await expect(page.getByText('Model assumptions reviewed: November 24, 2026')).toBeVisible();
+});
+
 test('flat base and one big year compose without losing existing named events', async ({ page }) => {
   await fresh(page);
   await sample(page);
