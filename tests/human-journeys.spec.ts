@@ -36,6 +36,19 @@ async function discardDraft(page: Page) {
   await page.getByRole('button', { name: 'Discard draft and use my active plan' }).click();
 }
 
+async function prepareCustomEvents(page: Page) {
+  await page.getByLabel('Range start year').fill('1');
+  await page.getByLabel('Range end year').fill('1');
+  await page.getByLabel('Range amount A').fill('2000000');
+  await page.getByRole('button', { name: 'Apply to years 1–1' }).click();
+  await page.getByLabel('Event year', { exact: true }).selectOption('8');
+  await page.getByRole('spinbutton', { name: 'Event amount', exact: true }).fill('100000');
+  await page.getByLabel('Event label', { exact: true }).selectOption('Home purchase');
+  await page.getByRole('button', { name: 'Add event', exact: true }).click();
+  await page.getByRole('button', { name: 'Same amount every year', exact: true }).click();
+  await page.getByRole('button', { name: 'One big year (year 5)', exact: true }).click();
+}
+
 async function shareScenarioA(page: Page, name: string, note: string): Promise<string> {
   await fineTune(page);
   await page.locator('[data-tour="saveA"]').first().click();
@@ -297,6 +310,7 @@ test('deleting and recreating a scenario clears its old custom identity', async 
   await page.getByLabel('Name scenario A').fill('Conservative');
   await page.getByLabel('Note for Scenario A').fill('Old plan note');
   await page.getByTitle('Delete scenario A').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete Scenario A', exact: true }).click();
   await fineTune(page);
   await page.locator('[data-tour="saveA"]').first().click();
   await page.getByRole('button', { name: 'Compare & decide', exact: true }).click();
@@ -379,6 +393,7 @@ test('use and save is disabled when every scenario slot is full', async ({ page,
   await recipient.getByRole('button', { name: 'Review saved scenarios' }).click();
   await expect(recipient.getByRole('button', { name: 'Back to shared preview' })).toBeVisible();
   await recipient.getByTitle('Delete scenario A').click();
+  await recipient.getByRole('alertdialog').getByRole('button', { name: 'Delete Scenario A', exact: true }).click();
   await recipient.getByRole('button', { name: 'Back to shared preview' }).click();
   await expect(recipient.getByRole('button', { name: 'Use and save as Scenario A' })).toBeEnabled();
   await context.close();
@@ -490,6 +505,7 @@ test('flat base and one big year compose without losing existing named events', 
   await page.getByRole('button', { name: 'Add event', exact: true }).click();
   await page.getByRole('button', { name: 'Same amount every year', exact: true }).click();
   await page.getByRole('button', { name: 'One big year (year 5)', exact: true }).click();
+  await page.getByLabel('Existing custom amounts').selectOption('keep');
   await expect(page.getByTestId('combined-pattern-ready')).toContainText('Compatible');
   await page.getByRole('button', { name: 'Apply combined schedule' }).click();
   await page.waitForTimeout(100);
@@ -497,6 +513,7 @@ test('flat base and one big year compose without losing existing named events', 
   expect(inputs.flatDraw).toBe(true);
   expect(inputs.drawOverrides[5]).toBe(2000000);
   expect(inputs.drawEvents[8]).toBe('Home purchase');
+  expect(inputs.drawOverrides[8]).toBe(100000);
 });
 
 test('base-style conflict requires an explicit base choice', async ({ page }) => {
@@ -686,4 +703,116 @@ test('reset clears collision resolution but allows named-pattern reapplication',
   await page.getByRole('button', { name: 'Apply pattern', exact: true }).click();
   await page.waitForTimeout(100);
   expect((await stored<Inputs>(page, 'lotteryStack.inputs')).drawOverrides[5]).toBe(3153781);
+});
+
+
+test('keep preserves existing custom event amounts and year-one override', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await prepareCustomEvents(page);
+  await page.getByLabel('Existing custom amounts').selectOption('keep');
+  await page.getByRole('button', { name: 'Apply combined schedule' }).click();
+  await page.waitForTimeout(100);
+  const inputs = await stored<Inputs>(page, 'lotteryStack.inputs');
+  expect(inputs.drawOverrides[1]).toBe(2000000);
+  expect(inputs.drawOverrides[8]).toBe(100000);
+  expect(inputs.drawOverrides[5]).toBe(2000000);
+  expect(inputs.drawEvents[8]).toBe('Home purchase');
+});
+
+test('replace uses combined pattern amounts for existing custom events', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await prepareCustomEvents(page);
+  await page.getByLabel('Existing custom amounts').selectOption('replace');
+  await page.getByRole('button', { name: 'Apply combined schedule' }).click();
+  await page.waitForTimeout(100);
+  const inputs = await stored<Inputs>(page, 'lotteryStack.inputs');
+  expect(inputs.drawOverrides[1]).toBe(500000);
+  expect(inputs.drawOverrides[8]).toBe(500000);
+  expect(inputs.drawOverrides[5]).toBe(2000000);
+});
+
+test('add combines custom and pattern amounts without double counting', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await prepareCustomEvents(page);
+  await page.getByLabel('Existing custom amounts').selectOption('add');
+  await page.getByRole('button', { name: 'Apply combined schedule' }).click();
+  await page.waitForTimeout(100);
+  let inputs = await stored<Inputs>(page, 'lotteryStack.inputs');
+  expect(inputs.drawOverrides[1]).toBe(2500000);
+  expect(inputs.drawOverrides[8]).toBe(600000);
+  await page.getByRole('button', { name: 'Apply combined schedule' }).click();
+  await page.waitForTimeout(100);
+  inputs = await stored<Inputs>(page, 'lotteryStack.inputs');
+  expect(inputs.drawOverrides[1]).toBe(2500000);
+  expect(inputs.drawOverrides[8]).toBe(600000);
+});
+
+test('label-only event receives a warning and preserves its label', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await page.getByLabel('Event label year 5').fill('My special event');
+  await page.getByRole('button', { name: 'One big year (year 5)', exact: true }).click();
+  await expect(page.getByTestId('label-only-collision-note')).toContainText('no custom withdrawal amount');
+  await page.getByRole('button', { name: 'Apply combined schedule' }).click();
+  await page.waitForTimeout(100);
+  const inputs = await stored<Inputs>(page, 'lotteryStack.inputs');
+  expect(inputs.drawOverrides[5]).toBe(2153781);
+  expect(inputs.drawEvents[5]).toBe('My special event');
+});
+
+test('saved scenarios restore saved assumptions when opened', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await page.locator('[data-tour="saveA"]').first().click();
+  await page.getByLabel('Inflation percentage').fill('6');
+  await page.getByRole('button', { name: 'Open A', exact: true }).click();
+  await page.waitForTimeout(100);
+  expect((await stored<Assumptions>(page, 'lotteryStack.assumptions')).inflation).toBe(0.025);
+});
+
+test('scenario deletion can be canceled or confirmed', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await page.locator('[data-tour="saveA"]').first().click();
+  await page.getByRole('button', { name: 'Compare & decide', exact: true }).click();
+  await page.getByTitle('Delete scenario A').click();
+  await expect(page.getByRole('alertdialog')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  expect((await stored(page, 'lotteryStack.scenarios'))[0]).not.toBeNull();
+  await page.getByTitle('Delete scenario A').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete Scenario A', exact: true }).click();
+  expect((await stored(page, 'lotteryStack.scenarios'))[0]).toBeNull();
+});
+
+test('invalid rates use failure-specific wording', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await page.getByLabel('Municipal bond yield percentage').fill('999');
+  await page.getByRole('button', { name: 'Verify current numbers' }).click();
+  const report = await page.getByTestId('assumption-verification-report').innerText();
+  expect(report).toContain('One or more assumptions is outside its permitted range');
+  expect(report).not.toContain('Every assumption is finite and within its permitted range');
+});
+
+test('empty updatedAt is rejected without changing the current plan', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  const inputs = await stored<Inputs>(page, 'lotteryStack.inputs');
+  const assumptions = await stored<Assumptions>(page, 'lotteryStack.assumptions');
+  const payload = { v: 3, inputs, assumptions, scenario: { letter: 'A', name: 'Scenario A', note: 'Dated', updatedAt: '' } };
+  const hash = await page.evaluate((value) => btoa(JSON.stringify(value)), payload);
+  await page.goto(`./#s=${hash}`);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Shared plan unavailable' })).toBeVisible();
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).amount).toBe(100000000);
 });

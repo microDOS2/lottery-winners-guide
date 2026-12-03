@@ -88,7 +88,10 @@ export function sharedPayloadError(payload: SharePayload): string | null {
       if (scenario[key] !== undefined && typeof scenario[key] !== 'string') return 'The shared scenario name or note is not readable.';
     }
     if ((scenario.name?.length ?? 0) > 200 || (scenario.note?.length ?? 0) > 20_000) return 'The shared scenario name or note is too long.';
-    if (scenario.updatedAt && Number.isNaN(Date.parse(scenario.updatedAt))) return 'The shared scenario date is not readable.';
+    if (scenario.updatedAt !== undefined) {
+      const timestamp = Date.parse(scenario.updatedAt);
+      if (scenario.updatedAt.trim() === '' || Number.isNaN(timestamp)) return 'The shared scenario date is not readable.';
+    }
   }
 
   if (payload.assumptions !== undefined) {

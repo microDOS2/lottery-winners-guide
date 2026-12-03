@@ -4,7 +4,7 @@ import { profileFromStartChoices, scoreAll } from '../lib/quiz';
 import { SectionTitle } from '../components/widgets';
 import { ScenarioLines } from '../components/CompareCharts';
 import { useScenarioResults } from '../hooks/useScenarioResults';
-import type { ScenarioWithResult } from '../lib/scenarioTypes';
+import type { ScenarioEntry, ScenarioWithResult } from '../lib/scenarioTypes';
 import { Crown, ArrowUpRight, Trash2 } from 'lucide-react';
 import type { ScenarioSlot } from './CalculatorView';
 import MissingChoices from '../components/MissingChoices';
@@ -85,8 +85,8 @@ function MilestonePanel({ scenarios }: { scenarios: ScenarioWithResult[] }) {
 }
 
 export default function CompareView({ scenarios, asm, onUse, onDelete, onNoteChange }: Props) {
-  const saved = useMemo(
-    () => scenarios.map((s, i) => (s ? { letter: LETTERS[i], inputs: s.inputs, index: i } : null)).filter((s): s is { letter: string; inputs: Inputs; index: number } => !!s),
+  const saved = useMemo<ScenarioEntry[]>(
+    () => scenarios.flatMap((s, i) => s ? [{ letter: LETTERS[i], inputs: s.inputs, assumptions: s.assumptions, index: i }] : []),
     [scenarios],
   );
   const [forecastMode, setForecastMode] = useState<'pessimistic' | 'base' | 'optimistic'>('base');
@@ -98,14 +98,20 @@ export default function CompareView({ scenarios, asm, onUse, onDelete, onNoteCha
     if (forecastMode === 'optimistic') return { ...asm, eqGrowth: asm.eqGrowth + 0.02, ppliGrowth: asm.ppliGrowth + 0.02, muniYield: asm.muniYield + 0.005, inflation: Math.max(0, asm.inflation - 0.005) };
     return asm;
   }, [asm, forecastMode]);
-  const withResults = useScenarioResults(saved, scenarioAsm);
+  const savedForResults = useMemo(() => saved.map((scenario) => {
+    const base = scenario.assumptions ?? scenarioAsm;
+    if (forecastMode === 'pessimistic') return { ...scenario, assumptions: { ...base, eqGrowth: Math.max(0, base.eqGrowth - 0.02), ppliGrowth: Math.max(0, base.ppliGrowth - 0.02), muniYield: Math.max(0, base.muniYield - 0.005), inflation: base.inflation + 0.01 } };
+    if (forecastMode === 'optimistic') return { ...scenario, assumptions: { ...base, eqGrowth: base.eqGrowth + 0.02, ppliGrowth: base.ppliGrowth + 0.02, muniYield: base.muniYield + 0.005, inflation: Math.max(0, base.inflation - 0.005) } };
+    return { ...scenario, assumptions: base };
+  }), [saved, scenarioAsm, forecastMode]);
+  const withResults = useScenarioResults(savedForResults, scenarioAsm);
   const fitScores = useMemo(() => {
     try {
       const choices = JSON.parse(localStorage.getItem('lotteryStack.startChoices') ?? 'null');
       if (!choices?.risk || !choices?.legacy) return null;
       const complete = withResults.filter((s) => s.result.missing.length === 0);
       if (complete.length === 0) return null;
-      return scoreAll(complete.map((s) => ({ letter: s.letter, inputs: s.inputs })), profileFromStartChoices(choices), asm);
+      return scoreAll(complete.map((s) => ({ letter: s.letter, inputs: s.inputs, assumptions: s.assumptions })), profileFromStartChoices(choices), asm);
     } catch { return null; }
   }, [withResults, asm]);
   const bestFit = fitScores?.[0];
@@ -115,6 +121,7 @@ export default function CompareView({ scenarios, asm, onUse, onDelete, onNoteCha
   const [left, setLeft] = useState('A');
   const [right, setRight] = useState('B');
   const [showVisuals, setShowVisuals] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<number | null>(null);
   const rename = (letter: string, name: string) => {
     setNames((prev) => {
       const next = { ...prev, [letter]: name };
@@ -141,6 +148,11 @@ export default function CompareView({ scenarios, asm, onUse, onDelete, onNoteCha
     });
     onDelete(index);
   };
+  const confirmDelete = () => {
+    if (pendingDelete === null) return;
+    deleteScenario(pendingDelete);
+    setPendingDelete(null);
+  };
   const shareProposed = async () => {
     const scenario = rightScenario ?? leftScenario;
     if (!scenario) return;
@@ -151,7 +163,7 @@ export default function CompareView({ scenarios, asm, onUse, onDelete, onNoteCha
       note: slot?.note,
       updatedAt: slot?.updatedAt,
     };
-    const url = `${location.origin}${location.pathname}#s=${encodeSharePayload({ v: 3, inputs: scenario.inputs, assumptions: asm, scenario: identity })}`;
+    const url = `${location.origin}${location.pathname}#s=${encodeSharePayload({ v: 3, inputs: scenario.inputs, assumptions: scenario.assumptions ?? asm, scenario: identity })}`;
     try { await navigator.clipboard.writeText(url); } catch { /* clipboard blocked */ }
     setCopied(true);
     setTimeout(() => setCopied(false), 1600);
@@ -161,6 +173,16 @@ export default function CompareView({ scenarios, asm, onUse, onDelete, onNoteCha
     <div className="mx-auto max-w-6xl space-y-6">
       <SectionTitle num="03" title={<>Your setups, <span className="sig-italic">side by side</span></>} blurb={`Compare up to three plans on yearly cash, fees, year-10 and year-${HORIZON} outcomes, whether the money runs out, and exact input differences. Optional visuals use the same data.`} />
 
+      {pendingDelete !== null && (
+        <div role="alertdialog" aria-label={`Delete Scenario ${LETTERS[pendingDelete]}`} className="rounded-lg border border-destructive/40 bg-destructive/5 p-4">
+          <h3 className="font-display text-base font-semibold text-destructive">Delete Scenario {LETTERS[pendingDelete]}?</h3>
+          <p className="mt-1 text-sm text-muted-foreground">This removes the saved scenario and its custom name from this browser. It cannot be undone.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" onClick={confirmDelete} className="rounded-md bg-destructive px-3 py-2 text-sm font-semibold text-white cursor-pointer">Delete Scenario {LETTERS[pendingDelete]}</button>
+            <button type="button" onClick={() => setPendingDelete(null)} className="rounded-md border border-input bg-card px-3 py-2 text-sm font-medium cursor-pointer">Cancel</button>
+          </div>
+        </div>
+      )}
       {saved.length === 0 ? (
         <div className="hairline-card p-5">
           <h3 className="font-display text-lg font-semibold">No saved setups yet</h3>
@@ -231,7 +253,7 @@ export default function CompareView({ scenarios, asm, onUse, onDelete, onNoteCha
                 <tr className="border-t border-border/60">
                   <td className="py-3 pr-4 font-sans text-muted-foreground">Actions</td>
                   {selectedResults.map((s) => (
-                    <td key={s.letter} className="py-3 pr-4 text-right"><div className="inline-flex items-center gap-2"><button onClick={() => onUse(LETTERS.indexOf(s.letter))} className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground cursor-pointer">Use <ArrowUpRight className="h-3 w-3" /></button><button onClick={() => deleteScenario(LETTERS.indexOf(s.letter))} title={`Delete scenario ${s.letter}`} className="rounded p-1 text-muted-foreground hover:text-destructive cursor-pointer"><Trash2 className="h-3.5 w-3.5" /></button></div></td>
+                    <td key={s.letter} className="py-3 pr-4 text-right"><div className="inline-flex items-center gap-2"><button onClick={() => onUse(LETTERS.indexOf(s.letter))} className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground cursor-pointer">Use <ArrowUpRight className="h-3 w-3" /></button><button onClick={() => setPendingDelete(LETTERS.indexOf(s.letter))} title={`Delete scenario ${s.letter}`} className="rounded p-1 text-muted-foreground hover:text-destructive cursor-pointer"><Trash2 className="h-3.5 w-3.5" /></button></div></td>
                   ))}
                   {rightScenario && <td />}
                 </tr>

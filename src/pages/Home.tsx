@@ -209,12 +209,13 @@ export default function Home() {
           return [...arr.slice(0, 5), null, null, null, null, null].slice(0, 5).map((s) => {
             if (!s || !s.inputs) return null;
             const inputs = normalizeInputs(s.inputs, false);
-            const r = computeStack(inputs, asmNow);
+            const r = computeStack(inputs, s.assumptions ?? asmNow);
             return {
               name: s.name ?? 'Scenario',
               note: s.note,
               updatedAt: s.updatedAt,
               inputs,
+              assumptions: s.assumptions,
               result: {
                 net: r.net, core: r.core, capacity: r.capacity,
                 stackEnd: r.stackEnd, advantage: r.advantage,
@@ -364,6 +365,7 @@ export default function Home() {
     const r = computeStack(source, asm);
     const slot: ScenarioSlot = {
       name: `Scenario ${'ABCDE'[i]}`,
+      assumptions: asm,
       note: scenarios[i]?.note ?? '',
       updatedAt: new Date().toISOString(),
       inputs: source,
@@ -380,6 +382,7 @@ export default function Home() {
     if (slot) {
       try { localStorage.removeItem('lotteryStack.startDraft'); } catch { /* ignore */ }
       setInputsRaw(slot.inputs);
+      if (slot.assumptions) setAsm(slot.assumptions);
     }
   };
   const clearAllScenarios = () => {
@@ -599,7 +602,7 @@ export default function Home() {
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-8 md:px-6">
-        {view === 'calc' && sharedPreview && <div className="mb-6"><SharedPlanPreview inputs={sharedPreview.inputs} assumptions={sharedPreview.assumptions} currentInputs={inputs} currentAssumptions={asm} scenario={sharedPreview.scenario} invalid={sharedPreview.invalid} canSaveNew={scenarios.some((scenario) => !scenario)} nextScenarioLetter={'ABCDE'[scenarios.findIndex((scenario) => !scenario)]} onUse={useSharedPlan} onUseAndSave={useAndSaveSharedPlan} onKeep={keepCurrentPlan} onReviewScenarios={() => setView('compare')} /></div>}
+        {view === 'calc' && sharedPreview && <div className="mb-6"><SharedPlanPreview inputs={sharedPreview.inputs} assumptions={sharedPreview.assumptions} currentInputs={inputs} currentAssumptions={asm} scenario={sharedPreview.scenario} invalid={sharedPreview.invalid} canSaveNew={scenarios.some((scenario) => !scenario)} nextScenarioLetter={'ABCDE'[scenarios.findIndex((scenario) => !scenario)] ?? ''} onUse={useSharedPlan} onUseAndSave={useAndSaveSharedPlan} onKeep={keepCurrentPlan} onReviewScenarios={() => setView('compare')} /></div>}
         {view === 'calc' && (
           <CalculatorView
             entities={entities}

@@ -36,8 +36,9 @@ function verify(values: Assumptions, inputs: Inputs): Check[] {
     && typical.projection[1].fees > half.projection[1].fees
     && half.projection[1].fees > 0;
 
+  const ratesValid = Object.values(values).every((v) => Number.isFinite(v) && v >= 0 && v <= 1);
   return [
-    { label: 'Rates are valid', detail: 'Every assumption is finite and within its permitted range.', pass: Object.values(values).every((v) => Number.isFinite(v) && v >= 0 && v <= 1) },
+    { label: 'Rates are valid', detail: ratesValid ? 'Every assumption is finite and within its permitted range.' : 'One or more assumptions is outside its permitted range.', pass: ratesValid },
     { label: 'Full horizon', detail: `Trust plan and taxable comparison each contain ${HORIZON} years.`, pass: result.projection.length === HORIZON && result.baseline.length === HORIZON },
     { label: 'No broken numbers', detail: 'No NaN, Infinity, or negative balances in either projection.', pass: finiteRows && rows.every((row) => row.begin >= 0 && row.end >= 0) },
     { label: 'Balances connect', detail: 'Every year ends with exactly what the next year begins with.', pass: continuous },
