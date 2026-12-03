@@ -76,6 +76,20 @@ export default function AssumptionsPanel({ inputs, asm, setAsm }: Props) {
       </div>
       <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">Update installs the latest reviewed model set dated {ASSUMPTION_REVIEW_DATE} and runs calculation checks. It does not pretend to be a live market-data feed.</p>
 
+      {report && (
+        <div className="mt-5 rounded-md border border-input p-4" role="status" aria-live="polite" data-testid="assumption-verification-report">
+          <div className="flex items-center gap-2">
+            {report.checks.every((c) => c.pass) ? <CheckCircle2 className="h-5 w-5 stat-good" /> : <XCircle className="h-5 w-5 text-destructive" />}
+            <h4 className="font-display text-base font-semibold">{report.checks.filter((c) => c.pass).length}/{report.checks.length} checks passed {report.updated ? 'after update' : 'for your current numbers'}</h4>
+          </div>
+          {report.updated && <div className="mt-3 text-sm"><strong>Values changed:</strong>{report.changes.length === 0 ? <span> None—you already had the reviewed set.</span> : <ul className="mt-1 list-disc pl-5 text-muted-foreground">{report.changes.map((line) => <li key={line}>{line}</li>)}</ul>}</div>}
+          <ul className="mt-3 space-y-2">
+            {report.checks.map((check) => <li key={check.label} className="flex items-start gap-2 text-sm">{check.pass ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 stat-good" /> : <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />}<div><strong>{check.label}:</strong> <span className="text-muted-foreground">{check.detail}</span></div></li>)}
+          </ul>
+          <p className="mt-3 text-[12.5px] leading-relaxed text-muted-foreground">These checks verify arithmetic and model consistency. They do not validate a forecast, an insurance illustration, or a legal/tax structure.</p>
+        </div>
+      )}
+
       <div className="mt-5 space-y-5">
         {ASSUMPTION_SOURCES.map(({ key, label, editable, basis, asOf, links }) => (
           <div key={key} className="border-t border-border/60 pt-4 first:border-t-0 first:pt-0">
@@ -95,19 +109,6 @@ export default function AssumptionsPanel({ inputs, asm, setAsm }: Props) {
         ))}
       </div>
 
-      {report && (
-        <div className="mt-5 rounded-md border border-input p-4" role="status" aria-live="polite" data-testid="assumption-verification-report">
-          <div className="flex items-center gap-2">
-            {report.checks.every((c) => c.pass) ? <CheckCircle2 className="h-5 w-5 stat-good" /> : <XCircle className="h-5 w-5 text-destructive" />}
-            <h4 className="font-display text-base font-semibold">{report.checks.filter((c) => c.pass).length}/{report.checks.length} checks passed {report.updated ? 'after update' : 'for your current numbers'}</h4>
-          </div>
-          {report.updated && <div className="mt-3 text-sm"><strong>Values changed:</strong>{report.changes.length === 0 ? <span> None—you already had the reviewed set.</span> : <ul className="mt-1 list-disc pl-5 text-muted-foreground">{report.changes.map((line) => <li key={line}>{line}</li>)}</ul>}</div>}
-          <ul className="mt-3 space-y-2">
-            {report.checks.map((check) => <li key={check.label} className="flex items-start gap-2 text-sm">{check.pass ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 stat-good" /> : <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />}<div><strong>{check.label}:</strong> <span className="text-muted-foreground">{check.detail}</span></div></li>)}
-          </ul>
-          <p className="mt-3 text-[12.5px] leading-relaxed text-muted-foreground">These checks verify arithmetic and model consistency. They do not validate a forecast, an insurance illustration, or a legal/tax structure.</p>
-        </div>
-      )}
     </div>
   );
 }
