@@ -43,6 +43,8 @@ interface Props {
   setInputs: (fn: (p: Inputs) => Inputs) => void;
   asm: Assumptions;
   setAsm: (a: Assumptions) => void;
+  lastCalculationCheck: string | null;
+  onCalculationCheck: () => void;
   result: StackResult;
   scenarios: (ScenarioSlot | null)[];
   saveScenario: (i: number) => void;
@@ -255,7 +257,7 @@ export default function CalculatorView(p: Props) {
           <AnnualFeePlanner inp={inp} setInputs={p.setInputs} />
           <InsuranceChargePlanner inp={inp} r={r} setInputs={p.setInputs} />
         </div>
-        <AssumptionsPanel inputs={inp} asm={asm} setAsm={p.setAsm} />
+        <AssumptionsPanel inputs={inp} asm={asm} setAsm={p.setAsm} lastCalculationCheck={p.lastCalculationCheck} onCalculationCheck={p.onCalculationCheck} />
         <button title="Copies a link that reopens these exact numbers." onClick={share} className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground cursor-pointer">{copied ? <><Check className="h-4 w-4" /> Link copied</> : <><Link2 className="h-4 w-4" /> Copy shareable link</>}</button>
       </FlowSection>
 
