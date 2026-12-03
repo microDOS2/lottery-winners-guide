@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { CheckCircle2, ExternalLink, RefreshCw, XCircle } from 'lucide-react';
 import { computeStack, DEFAULT_INPUTS, HORIZON, pct, type Assumptions, type Inputs } from '../lib/calc';
-import { ASSUMPTION_REVIEW_DATE, ASSUMPTION_SOURCES, REVIEWED_ASSUMPTIONS } from '../lib/assumptionSources';
+import { ASSUMPTION_REVIEW_DATE, ASSUMPTION_SOURCES, REVIEWED_ASSUMPTIONS, formatCalculationCheck } from '../lib/assumptionSources';
 
 interface Props {
   inputs: Inputs;
   asm: Assumptions;
   setAsm: (a: Assumptions) => void;
+  lastCalculationCheck: string | null;
+  onCalculationCheck: () => void;
 }
 
 interface Check { label: string; detail: string; pass: boolean }
@@ -47,7 +49,7 @@ function verify(values: Assumptions, inputs: Inputs): Check[] {
   ];
 }
 
-export default function AssumptionsPanel({ inputs, asm, setAsm }: Props) {
+export default function AssumptionsPanel({ inputs, asm, setAsm, lastCalculationCheck, onCalculationCheck }: Props) {
   const [report, setReport] = useState<Report | null>(null);
   const [rateError, setRateError] = useState<string | null>(null);
 
@@ -55,8 +57,12 @@ export default function AssumptionsPanel({ inputs, asm, setAsm }: Props) {
     const changes = changesBetween(asm, REVIEWED_ASSUMPTIONS);
     setAsm({ ...REVIEWED_ASSUMPTIONS });
     setReport({ checks: verify(REVIEWED_ASSUMPTIONS, inputs), changes, updated: true });
+    onCalculationCheck();
   };
-  const verifyCurrent = () => setReport({ checks: verify(asm, inputs), changes: [], updated: false });
+  const verifyCurrent = () => {
+    setReport({ checks: verify(asm, inputs), changes: [], updated: false });
+    onCalculationCheck();
+  };
   const changeRate = (key: keyof Assumptions, value: number) => {
     setReport(null);
     const label = ASSUMPTION_SOURCES.find((source) => source.key === key)?.label ?? String(key);
@@ -75,13 +81,16 @@ export default function AssumptionsPanel({ inputs, asm, setAsm }: Props) {
           <h3 className="font-display text-lg font-semibold">Return and inflation assumptions</h3>
           <p className="mt-1 max-w-[72ch] text-sm leading-relaxed text-muted-foreground">Each number below shows where it comes from. Market sources inform the starting point; the number in the box is exactly what the model uses.</p>
         </div>
-        <span className="rounded-full bg-secondary px-3 py-1 text-[12px] text-muted-foreground">Reviewed {ASSUMPTION_REVIEW_DATE}</span>
+        <span className="rounded-full bg-secondary px-3 py-1 text-[12px] text-muted-foreground">Model assumptions reviewed: {ASSUMPTION_REVIEW_DATE}</span>
       </div>
 
       <div className="mt-4 flex flex-col gap-2 sm:flex-row">
         <button type="button" onClick={updateAndVerify} className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground cursor-pointer"><RefreshCw className="h-4 w-4" /> Update &amp; verify</button>
         <button type="button" onClick={verifyCurrent} className="rounded-md border border-input bg-card px-4 py-2.5 text-sm font-medium cursor-pointer">Verify current numbers</button>
       </div>
+      <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground" data-testid="panel-last-calculation-check">
+        Last calculation check: {lastCalculationCheck ? <time dateTime={lastCalculationCheck}>{formatCalculationCheck(lastCalculationCheck)}</time> : 'Not run yet'}
+      </p>
       <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">Update installs the latest reviewed model set dated {ASSUMPTION_REVIEW_DATE} and runs calculation checks. It does not pretend to be a live market-data feed.</p>
       {rateError && <p role="alert" data-testid="rate-error" className="mt-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">{rateError}</p>}
 

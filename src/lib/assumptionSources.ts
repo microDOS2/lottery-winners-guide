@@ -1,6 +1,11 @@
 import type { Assumptions } from './calc';
 
 export const ASSUMPTION_REVIEW_DATE = 'November 24, 2026';
+export const CALCULATION_CHECK_STORAGE_KEY = 'lotteryStack.lastCalculationCheck';
+
+export function formatCalculationCheck(iso: string): string {
+  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' }).format(new Date(iso));
+}
 
 /** Latest human-reviewed model set. The update button installs this packaged set; it is not a live feed. */
 export const REVIEWED_ASSUMPTIONS: Assumptions = {
