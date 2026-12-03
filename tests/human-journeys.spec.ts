@@ -557,3 +557,80 @@ test('withdrawal composer and conflict controls fit a 320px viewport', async ({ 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(320);
 });
+
+
+test('same-year add choice shows estimated cash and never double-counts', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await page.getByLabel('Event year', { exact: true }).selectOption('5');
+  await page.getByRole('spinbutton', { name: 'Event amount', exact: true }).fill('1000000');
+  await page.getByLabel('Event label', { exact: true }).selectOption('Home purchase');
+  await page.getByRole('button', { name: 'Add event', exact: true }).click();
+  await page.getByRole('button', { name: 'One big year (year 5)', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Amount collision');
+  await page.getByLabel('Same-year amount choice').selectOption('add');
+  await page.getByRole('button', { name: 'Apply combined schedule' }).click();
+  await page.waitForTimeout(100);
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).drawOverrides[5]).toBe(3153781);
+  await page.getByRole('button', { name: 'Apply combined schedule' }).click();
+  await page.waitForTimeout(100);
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).drawOverrides[5]).toBe(3153781);
+  await expect(page.getByTestId('combined-pattern-ready')).toContainText('Estimated yearly cash');
+});
+
+test('same-year keep choice preserves the original custom amount', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await page.getByLabel('Event year', { exact: true }).selectOption('5');
+  await page.getByRole('spinbutton', { name: 'Event amount', exact: true }).fill('1000000');
+  await page.getByLabel('Event label', { exact: true }).selectOption('Home purchase');
+  await page.getByRole('button', { name: 'Add event', exact: true }).click();
+  await page.getByRole('button', { name: 'One big year (year 5)', exact: true }).click();
+  await page.getByLabel('Same-year amount choice').selectOption('keep');
+  await page.getByRole('button', { name: 'Apply combined schedule' }).click();
+  await page.waitForTimeout(100);
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).drawOverrides[5]).toBe(1000000);
+});
+
+test('same-year replace choice uses the big-year amount', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await page.getByLabel('Event year', { exact: true }).selectOption('5');
+  await page.getByRole('spinbutton', { name: 'Event amount', exact: true }).fill('1000000');
+  await page.getByLabel('Event label', { exact: true }).selectOption('Home purchase');
+  await page.getByRole('button', { name: 'Add event', exact: true }).click();
+  await page.getByRole('button', { name: 'One big year (year 5)', exact: true }).click();
+  await page.getByLabel('Same-year amount choice').selectOption('replace');
+  await page.getByRole('button', { name: 'Apply combined schedule' }).click();
+  await page.waitForTimeout(100);
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).drawOverrides[5]).toBe(2153781);
+});
+
+test('named combined pattern restores source rules and add resolution', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await page.getByLabel('Event year', { exact: true }).selectOption('5');
+  await page.getByRole('spinbutton', { name: 'Event amount', exact: true }).fill('1000000');
+  await page.getByLabel('Event label', { exact: true }).selectOption('Home purchase');
+  await page.getByRole('button', { name: 'Add event', exact: true }).click();
+  await page.getByRole('button', { name: 'One big year (year 5)', exact: true }).click();
+  await page.getByLabel('Same-year amount choice').selectOption('add');
+  await page.getByRole('button', { name: 'Apply combined schedule' }).click();
+  await page.getByLabel('Named withdrawal pattern').fill('Collision combo');
+  await page.getByRole('button', { name: 'Save named pattern' }).click();
+  const patterns = await stored(page, 'lotteryStack.drawPatterns');
+  const pattern = patterns[patterns.length - 1];
+  expect(pattern.selectedPatterns).toContain('oneoff');
+  expect(pattern.resolution.oneoffResolution).toBe('add');
+  expect(pattern.resolution.oneoffOriginalAmount).toBe(1000000);
+  expect(pattern.rules[5]).toContain('One big year');
+  await page.getByRole('button', { name: 'Reset entire schedule' }).click();
+  await page.getByLabel('Saved withdrawal patterns').selectOption(pattern.id);
+  await page.getByRole('button', { name: 'Apply pattern', exact: true }).click();
+  await page.waitForTimeout(100);
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).drawOverrides[5]).toBe(3153781);
+});

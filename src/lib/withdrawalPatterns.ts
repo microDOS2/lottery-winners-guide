@@ -1,4 +1,4 @@
-import type { Assumptions, Inputs } from './calc';
+import { fmt, type Assumptions, type Inputs } from './calc';
 
 export type WithdrawalPatternId = 'flat' | 'inflated' | 'front' | 'back' | 'oneoff' | 'skip5';
 
@@ -12,11 +12,16 @@ export interface PatternResolution {
   baseChoice?: '' | 'flat' | 'inflated';
   splitYear?: number;
   oneoffYear?: number;
+  oneoffResolution?: '' | 'keep' | 'replace' | 'add';
+  oneoffOriginalAmount?: number;
 }
 
 export interface PatternConflict {
-  kind: 'base' | 'split' | 'oneoff';
+  kind: 'base' | 'split' | 'oneoff' | 'collision';
   message: string;
+  year?: number;
+  existingAmount?: number;
+  bigYearAmount?: number;
 }
 
 export interface PatternComposition {
@@ -66,9 +71,20 @@ export function composeWithdrawalPatterns(
   if (hasOneoff && hasSkip5 && oneoffYear <= 5) {
     conflicts.push({ kind: 'oneoff', message: 'Just grow for 5 years first sets years 1–5 to $0, so the big withdrawal cannot also happen in year 5. Move it to year 6 or later, or deselect one of these patterns.' });
   }
+  const flatDraw = baseChoice ? baseChoice === 'flat' : false;
+  const bigYearAmount = Math.round(inputs.spend * (flatDraw ? 1 : Math.pow(1 + asm.inflation, oneoffYear - 2)) * 4);
+  const existingAmount = inputs.drawOverrides[oneoffYear];
+  if (hasOneoff && !resolution.oneoffResolution && existingAmount !== undefined && Math.round(existingAmount) !== bigYearAmount) {
+    conflicts.push({
+      kind: 'collision',
+      message: `Year ${oneoffYear} already has a custom withdrawal of ${fmt(existingAmount)}. The big-year amount is ${fmt(bigYearAmount)}. Choose whether to keep the existing amount, use the big-year amount, or add them to ${fmt(existingAmount + bigYearAmount)}.`,
+      year: oneoffYear,
+      existingAmount,
+      bigYearAmount,
+    });
+  }
   if (conflicts.length > 0) return { snapshot: null, conflicts, rules: {} };
 
-  const flatDraw = baseChoice ? baseChoice === 'flat' : false;
   const overrides: Record<number, number> = {};
   const rules: Record<number, string> = {};
   if (hasSkip5) overrides[1] = 0;
@@ -91,8 +107,17 @@ export function composeWithdrawalPatterns(
       sources.push(WITHDRAWAL_PATTERN_LABELS.skip5);
     }
     if (hasOneoff && year === oneoffYear) {
-      amount = inputs.spend * (flatDraw ? 1 : Math.pow(1 + asm.inflation, year - 2)) * 4;
-      sources.push(WITHDRAWAL_PATTERN_LABELS.oneoff);
+      const originalAmount = resolution.oneoffOriginalAmount ?? existingAmount ?? bigYearAmount;
+      if (resolution.oneoffResolution === 'keep') {
+        amount = originalAmount;
+        sources.push('Existing custom amount kept');
+      } else if (resolution.oneoffResolution === 'add') {
+        amount = originalAmount + bigYearAmount;
+        sources.push(`Existing custom amount + ${WITHDRAWAL_PATTERN_LABELS.oneoff}`);
+      } else {
+        amount = bigYearAmount;
+        sources.push(WITHDRAWAL_PATTERN_LABELS.oneoff);
+      }
     }
     overrides[year] = Math.max(0, Math.round(amount));
     const namedEvent = inputs.drawEvents?.[year];
