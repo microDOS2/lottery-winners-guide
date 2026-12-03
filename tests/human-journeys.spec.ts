@@ -457,3 +457,97 @@ test('welcome traps focus and returns it to the first site control on close', as
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Start here', exact: true })).toBeFocused();
 });
+
+
+test('verification buttons pass all checks and restore reviewed assumptions', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await page.getByRole('button', { name: 'Verify current numbers' }).click();
+  await expect(page.getByTestId('assumption-verification-report')).toContainText('6/6 checks passed for your current numbers');
+  await page.getByLabel('Inflation percentage').fill('3');
+  await page.getByRole('button', { name: 'Verify current numbers' }).click();
+  await expect(page.getByTestId('assumption-verification-report')).toContainText('6/6 checks passed for your current numbers');
+  await page.getByRole('button', { name: 'Update & verify' }).click();
+  await expect(page.getByTestId('assumption-verification-report')).toContainText('6/6 checks passed after update');
+  await expect(page.getByTestId('assumption-verification-report')).toContainText('Inflation: 3.00% → 2.50%');
+  expect((await stored<Assumptions>(page, 'lotteryStack.assumptions')).inflation).toBe(0.025);
+});
+
+test('flat base and one big year compose without losing existing named events', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await page.getByLabel('Event year', { exact: true }).selectOption('8');
+  await page.getByRole('spinbutton', { name: 'Event amount', exact: true }).fill('100000');
+  await page.getByLabel('Event label', { exact: true }).selectOption('Home purchase');
+  await page.getByRole('button', { name: 'Add event', exact: true }).click();
+  await page.getByRole('button', { name: 'Same amount every year', exact: true }).click();
+  await page.getByRole('button', { name: 'One big year (year 5)', exact: true }).click();
+  await expect(page.getByTestId('combined-pattern-ready')).toContainText('Compatible');
+  await page.getByRole('button', { name: 'Apply combined schedule' }).click();
+  await page.waitForTimeout(100);
+  const inputs = await stored<Inputs>(page, 'lotteryStack.inputs');
+  expect(inputs.flatDraw).toBe(true);
+  expect(inputs.drawOverrides[5]).toBe(2000000);
+  expect(inputs.drawEvents[8]).toBe('Home purchase');
+});
+
+test('base-style conflict requires an explicit base choice', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await page.getByRole('button', { name: 'Same amount every year', exact: true }).click();
+  await page.getByRole('button', { name: 'Grow it with prices', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Contradiction');
+  await expect(page.getByRole('button', { name: 'Apply combined schedule' })).toBeDisabled();
+  await page.getByLabel('Base withdrawal style').selectOption('flat');
+  await page.getByRole('button', { name: 'Apply combined schedule' }).click();
+  await page.waitForTimeout(100);
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).flatDraw).toBe(true);
+});
+
+test('directional patterns require and honor a split year', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await page.getByRole('button', { name: 'More early, less later', exact: true }).click();
+  await page.getByRole('button', { name: 'Less early, more later', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Needs year ranges');
+  await page.getByLabel('Pattern split year').selectOption('11');
+  await page.getByRole('button', { name: 'Apply combined schedule' }).click();
+  await page.waitForTimeout(100);
+  const inputs = await stored<Inputs>(page, 'lotteryStack.inputs');
+  expect(inputs.drawOverrides[10]).toBe(Math.round(500000 * Math.pow(1.025, 8) * 1.5));
+  expect(inputs.drawOverrides[11]).toBe(Math.round(500000 * Math.pow(1.025, 9) * 1.5));
+  expect(inputs.drawOverrides[12]).toBe(Math.round(500000 * Math.pow(1.025, 10) * 1.5));
+});
+
+test('deferral and big-year conflict resolves by moving the big year', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await page.getByRole('button', { name: 'Just grow for 5 years first', exact: true }).click();
+  await page.getByRole('button', { name: 'One big year (year 5)', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Contradiction');
+  await page.getByLabel('One big year amount year').selectOption('6');
+  await page.getByRole('button', { name: 'Apply combined schedule' }).click();
+  await page.waitForTimeout(100);
+  const inputs = await stored<Inputs>(page, 'lotteryStack.inputs');
+  for (let year = 1; year <= 5; year++) expect(inputs.drawOverrides[year]).toBe(0);
+  expect(inputs.drawOverrides[6]).toBe(Math.round(500000 * Math.pow(1.025, 4) * 4));
+});
+
+test('withdrawal composer and conflict controls fit a 320px viewport', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.getByRole('button', { name: 'Same amount every year', exact: true }).click();
+  await page.getByRole('button', { name: 'Grow it with prices', exact: true }).click();
+  await page.getByRole('button', { name: 'More early, less later', exact: true }).click();
+  await page.getByRole('button', { name: 'Less early, more later', exact: true }).click();
+  await expect(page.getByTestId('withdrawal-pattern-composer')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(320);
+});

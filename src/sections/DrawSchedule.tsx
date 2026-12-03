@@ -4,6 +4,7 @@ import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell, LabelL
 import { Copy, Redo2, Undo2 } from 'lucide-react';
 import AmountControl from '../components/AmountControl';
 import type { ControlMode } from '../lib/options';
+import { composeWithdrawalPatterns, WITHDRAWAL_PATTERN_LABELS, type WithdrawalPatternId, type PatternResolution } from '../lib/withdrawalPatterns';
 
 interface Props {
   inputs: Inputs;
@@ -73,6 +74,10 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
   const [patternName, setPatternName] = useState('');
   const [selectedPattern, setSelectedPattern] = useState('');
   const [notice, setNotice] = useState('');
+  const [selectedPatterns, setSelectedPatterns] = useState<WithdrawalPatternId[]>([]);
+  const [baseChoice, setBaseChoice] = useState<PatternResolution['baseChoice']>('');
+  const [splitYear, setSplitYear] = useState(0);
+  const [oneoffYear, setOneoffYear] = useState(5);
 
   useEffect(() => {
     if (serialized !== lastApplied.current) {
@@ -120,23 +125,26 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
     else { setRangeStart(y); setRangeEnd(y); }
   };
 
-  const applyPattern = (id: string) => {
-    let next: Snapshot;
-    if (id === 'flat' || id === 'inflated') next = { overrides: {}, flatDraw: id === 'flat', events: {} };
-    else {
-      const ov: Overrides = {};
-      for (let y = 2; y <= HORIZON; y++) {
-        const t = inputs.spend * Math.pow(1 + asm.inflation, y - 2);
-        if (id === 'front') ov[y] = Math.round(y <= 11 ? t * 1.5 : t * 0.5);
-        if (id === 'back') ov[y] = Math.round(y <= 11 ? t * 0.5 : t * 1.5);
-        if (id === 'oneoff' && y === 5) ov[y] = Math.round(t * 4);
-        if (id === 'skip5' && y <= 6) ov[y] = 0;
-      }
-      next = { overrides: ov, flatDraw: false, events: {} };
-    }
+  const togglePattern = (id: WithdrawalPatternId) => {
+    setSelectedPatterns((previous) => previous.includes(id) ? previous.filter((item) => item !== id) : [...previous, id]);
+  };
+  const composition = useMemo(
+    () => composeWithdrawalPatterns(selectedPatterns, { baseChoice, splitYear, oneoffYear }, inputs, asm),
+    [selectedPatterns, baseChoice, splitYear, oneoffYear, inputs, asm],
+  );
+  const draftResult = useMemo(() => composition.snapshot
+    ? computeStack({ ...inputs, drawOverrides: composition.snapshot.overrides, flatDraw: composition.snapshot.flatDraw, drawEvents: composition.snapshot.events }, asm)
+    : null, [composition, inputs, asm]);
+  const applyCombined = () => {
+    if (!composition.snapshot) return;
+    const next: Snapshot = {
+      overrides: { ...composition.snapshot.overrides },
+      flatDraw: composition.snapshot.flatDraw,
+      events: { ...composition.snapshot.events },
+    };
     commit(next);
     setBaseline(next);
-    setNotice(`${PATTERNS.find((p) => p.id === id)?.label} is now the starting point for comparison.`);
+    setNotice('The combined withdrawal pattern was applied. Your choices were not changed until you selected Apply combined schedule.');
   };
 
   const applyRange = () => {
@@ -274,7 +282,31 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
       </div>
 
       <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {PATTERNS.map((p) => <button type="button" key={p.id} onClick={() => applyPattern(p.id)} title={p.hint} className="rounded-lg border border-input bg-card px-3 py-2.5 text-left text-sm font-medium hover:border-primary hover:text-primary cursor-pointer">{p.label}</button>)}
+        {PATTERNS.map((p) => {
+          const id = p.id as WithdrawalPatternId;
+          const selected = selectedPatterns.includes(id);
+          return <button type="button" key={p.id} aria-pressed={selected} onClick={() => togglePattern(id)} title={p.hint} className={`rounded-lg border px-3 py-2.5 text-left text-sm font-medium cursor-pointer ${selected ? 'border-primary bg-accent text-primary' : 'border-input bg-card hover:border-primary hover:text-primary'}`}>{p.label}{selected && <span className="ml-2 text-[11px] font-semibold">Selected</span>}</button>;
+        })}
+      </div>
+
+      <div className="mt-4 rounded-md border border-input p-4" data-testid="withdrawal-pattern-composer">
+        <h4 className="font-display text-base font-semibold">Combined pattern preview</h4>
+        <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">Choose one or more patterns. This is a draft only—your active schedule does not change until you select Apply combined schedule.</p>
+        {selectedPatterns.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No patterns selected yet. Compatible choices can be combined; contradictory choices will be explained here.</p> : <p className="mt-3 text-sm"><strong>Selected:</strong> {selectedPatterns.map((id) => WITHDRAWAL_PATTERN_LABELS[id]).join(' · ')}</p>}
+
+        {composition.conflicts.map((conflict) => <div key={conflict.kind} role="alert" className="mt-3 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive"><strong>{conflict.kind === 'split' ? 'Needs year ranges' : 'Contradiction'}:</strong> {conflict.message}</div>)}
+
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {selectedPatterns.includes('flat') && selectedPatterns.includes('inflated') && <label className="text-[13px] font-medium">Regular amount style<select aria-label="Base withdrawal style" value={baseChoice} onChange={(e) => setBaseChoice(e.target.value as PatternResolution['baseChoice'])} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm font-normal"><option value="">Not selected</option><option value="flat">Same amount every year</option><option value="inflated">Grow it with prices</option></select></label>}
+          {selectedPatterns.includes('front') && selectedPatterns.includes('back') && <label className="text-[13px] font-medium">Pattern split year<select aria-label="Pattern split year" value={splitYear} onChange={(e) => setSplitYear(+e.target.value)} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm font-normal"><option value={0}>Not selected</option>{Array.from({ length: HORIZON - 1 }, (_, index) => index + 2).map((year) => <option key={year} value={year}>Year {year}</option>)}</select></label>}
+          {selectedPatterns.includes('oneoff') && <label className="text-[13px] font-medium">Big withdrawal year<select aria-label="One big year amount year" value={selectedPatterns.includes('skip5') && oneoffYear <= 5 ? 0 : oneoffYear} onChange={(e) => setOneoffYear(+e.target.value)} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm font-normal"><option value={0}>Not selected</option>{Array.from({ length: HORIZON - (selectedPatterns.includes('skip5') ? 5 : 0) }, (_, index) => index + (selectedPatterns.includes('skip5') ? 6 : 1)).map((year) => <option key={year} value={year}>Year {year}</option>)}</select></label>}
+        </div>
+
+        {composition.snapshot && draftResult && <>
+          <div className="mt-3 rounded-md bg-secondary px-3 py-2 text-sm" data-testid="combined-pattern-ready"><strong>Compatible:</strong> these patterns work together. Ending balance: <strong>{fmtCompact(draftResult.stackEnd)}</strong>{draftResult.depletedYear ? ` · runs dry around year ${draftResult.depletedYear}` : ' · no shortfall in the model'}.</div>
+          <details className="mt-3"><summary className="cursor-pointer text-sm font-medium text-primary">Review all 30 draft years</summary><div className="mt-2 max-h-80 overflow-auto rounded-md border border-input"><table className="w-full min-w-[560px] text-sm"><thead className="bg-secondary text-left text-[12px] text-muted-foreground"><tr><th className="px-3 py-2 font-medium">Year</th><th className="px-3 py-2 font-medium">Draft withdrawal</th><th className="px-3 py-2 font-medium">Controlling rule</th></tr></thead><tbody>{Array.from({ length: HORIZON }, (_, index) => index + 1).map((year) => <tr key={year} className="border-t border-border/60"><td className="px-3 py-2 font-num">Y{year}</td><td className="px-3 py-2 font-num">{fmt(composition.snapshot!.overrides[year] ?? 0)}</td><td className="px-3 py-2 text-muted-foreground">{composition.rules[year] ?? 'Base yearly amount'}</td></tr>)}</tbody></table></div></details>
+        </>}
+        <button type="button" disabled={!composition.snapshot} onClick={applyCombined} className="mt-4 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-40 cursor-pointer">Apply combined schedule</button>
       </div>
 
       <div className="mt-5 rounded-md border border-input p-4">

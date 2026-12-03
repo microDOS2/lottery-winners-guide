@@ -27,10 +27,10 @@ function verify(values: Assumptions, inputs: Inputs): Check[] {
     && result.baseline.slice(0, -1).every((row, i) => Math.abs(row.end - result.baseline[i + 1].begin) < 0.01);
   const taxWaterfall = Math.abs(result.gross - result.fedTax - result.stateTax - result.net) < 0.01;
 
-  const zeroFee = computeStack({ ...DEFAULT_INPUTS, amount: 100_000_000, spend: 0, annualAdmin: 0, ppliEnabled: false, ppliFeeMode: 'none', ppliFee: 0 }, values);
-  const adminOnly = computeStack({ ...DEFAULT_INPUTS, amount: 100_000_000, spend: 0, annualAdmin: 18_000, adminFeeMode: 'custom', ppliEnabled: false, ppliFeeMode: 'none', ppliFee: 0 }, values);
-  const half = computeStack({ ...DEFAULT_INPUTS, amount: 100_000_000, spend: 0, annualAdmin: 0, ppliEnabled: true, ppliFeeMode: 'rate', ppliFeeRate: 0.005 }, values);
-  const typical = computeStack({ ...DEFAULT_INPUTS, amount: 100_000_000, spend: 0, annualAdmin: 0, ppliEnabled: true, ppliFeeMode: 'rate', ppliFeeRate: 0.008 }, values);
+  const zeroFee = computeStack({ ...DEFAULT_INPUTS, mode: 'balanced', amount: 100_000_000, spend: 0, annualAdmin: 0, ppliEnabled: false, ppliFeeMode: 'none', ppliFee: 0 }, values);
+  const adminOnly = computeStack({ ...DEFAULT_INPUTS, mode: 'balanced', amount: 100_000_000, spend: 0, annualAdmin: 18_000, adminFeeMode: 'custom', ppliEnabled: false, ppliFeeMode: 'none', ppliFee: 0 }, values);
+  const half = computeStack({ ...DEFAULT_INPUTS, mode: 'balanced', amount: 100_000_000, spend: 0, annualAdmin: 0, ppliEnabled: true, ppliFeeMode: 'rate', ppliFeeRate: 0.005 }, values);
+  const typical = computeStack({ ...DEFAULT_INPUTS, mode: 'balanced', amount: 100_000_000, spend: 0, annualAdmin: 0, ppliEnabled: true, ppliFeeMode: 'rate', ppliFeeRate: 0.008 }, values);
   const feeBehavior = zeroFee.projection.every((row) => Math.abs(row.fees) < 0.01)
     && Math.abs(adminOnly.projection[1].fees - 18_000 * (1 + values.inflation)) < 0.01
     && typical.projection[1].fees > half.projection[1].fees
