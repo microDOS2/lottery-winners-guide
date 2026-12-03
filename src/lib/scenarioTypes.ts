@@ -1,9 +1,10 @@
-import type { computeStack, Inputs } from './calc';
+import type { computeStack, Inputs, Assumptions } from './calc';
 
 export interface ScenarioEntry {
   letter: string;
   index?: number;
   inputs: Inputs;
+  assumptions?: Assumptions;
   note?: string;
   updatedAt?: string;
 }

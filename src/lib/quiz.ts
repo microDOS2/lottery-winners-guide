@@ -364,11 +364,11 @@ export interface ScoredScenario {
 }
 
 export function scoreAll(
-  scenarios: Array<{ letter: string; inputs: Inputs }>,
+  scenarios: Array<{ letter: string; inputs: Inputs; assumptions?: Assumptions }>,
   profile: GoalProfile,
   asm: Assumptions,
 ): ScoredScenario[] {
-  const withResults = scenarios.map((s) => ({ ...s, result: computeStack(s.inputs, asm) }));
+  const withResults = scenarios.map((s) => ({ ...s, result: computeStack(s.inputs, s.assumptions ?? asm) }));
   const allResults = withResults.map((s) => s.result);
   return withResults
     .map((s) => ({ ...s, score: scoreScenario(s.inputs, s.result, profile, allResults) }))
