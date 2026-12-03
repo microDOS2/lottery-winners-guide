@@ -634,3 +634,56 @@ test('named combined pattern restores source rules and add resolution', async ({
   await page.waitForTimeout(100);
   expect((await stored<Inputs>(page, 'lotteryStack.inputs')).drawOverrides[5]).toBe(3153781);
 });
+
+
+test('year one of the combined draft shows the actual reserve amount', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await page.getByRole('button', { name: 'Same amount every year', exact: true }).click();
+  await page.getByRole('button', { name: 'One big year (year 5)', exact: true }).click();
+  await page.getByText('Review all 30 draft years').click();
+  const rows = page.locator('[data-testid="withdrawal-pattern-composer"] tbody tr');
+  await expect(rows).toHaveCount(30);
+  const firstYear = await rows.first().innerText();
+  expect(firstYear).toContain('$500,000');
+  expect(firstYear).toContain('Year 1 reserve');
+  expect(firstYear).not.toContain('$0');
+});
+
+test('empty selection cannot be applied and draft-only reset clears selection', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await expect(page.getByRole('button', { name: 'Apply combined schedule' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Same amount every year', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Apply combined schedule' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Reset entire schedule' }).click();
+  await expect(page.locator('section[aria-labelledby="draw-workbench-title"] [aria-pressed="true"]')).toHaveCount(0);
+  await expect(page.getByText('No patterns selected yet.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Apply combined schedule' })).toBeDisabled();
+});
+
+test('reset clears collision resolution but allows named-pattern reapplication', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await page.getByLabel('Event year', { exact: true }).selectOption('5');
+  await page.getByRole('spinbutton', { name: 'Event amount', exact: true }).fill('1000000');
+  await page.getByLabel('Event label', { exact: true }).selectOption('Home purchase');
+  await page.getByRole('button', { name: 'Add event', exact: true }).click();
+  await page.getByRole('button', { name: 'One big year (year 5)', exact: true }).click();
+  await page.getByLabel('Same-year amount choice').selectOption('add');
+  await page.getByRole('button', { name: 'Apply combined schedule' }).click();
+  await page.getByLabel('Named withdrawal pattern').fill('Reset and restore');
+  await page.getByRole('button', { name: 'Save named pattern' }).click();
+  const patterns = await stored(page, 'lotteryStack.drawPatterns');
+  const pattern = patterns[patterns.length - 1];
+  await page.getByRole('button', { name: 'Reset entire schedule' }).click();
+  await expect(page.locator('section[aria-labelledby="draw-workbench-title"] [aria-pressed="true"]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Apply combined schedule' })).toBeDisabled();
+  await page.getByLabel('Saved withdrawal patterns').selectOption(pattern.id);
+  await page.getByRole('button', { name: 'Apply pattern', exact: true }).click();
+  await page.waitForTimeout(100);
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).drawOverrides[5]).toBe(3153781);
+});
