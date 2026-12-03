@@ -463,8 +463,14 @@ test('verification buttons pass all checks and restore reviewed assumptions', as
   await fresh(page);
   await sample(page);
   await fineTune(page);
+  await page.setViewportSize({ width: 1222, height: 568 });
   await page.getByRole('button', { name: 'Verify current numbers' }).click();
   await expect(page.getByTestId('assumption-verification-report')).toContainText('6/6 checks passed for your current numbers');
+  const reportVisible = await page.getByTestId('assumption-verification-report').evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return rect.top < window.innerHeight && rect.bottom > 0;
+  });
+  expect(reportVisible).toBe(true);
   await page.getByLabel('Inflation percentage').fill('3');
   await page.getByRole('button', { name: 'Verify current numbers' }).click();
   await expect(page.getByTestId('assumption-verification-report')).toContainText('6/6 checks passed for your current numbers');
