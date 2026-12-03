@@ -816,3 +816,77 @@ test('empty updatedAt is rejected without changing the current plan', async ({ p
   await expect(page.getByRole('heading', { name: 'Shared plan unavailable' })).toBeVisible();
   expect((await stored<Inputs>(page, 'lotteryStack.inputs')).amount).toBe(100000000);
 });
+
+
+test('editing after Add requires fresh resolution and uses the new amount', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await prepareCustomEvents(page);
+  await page.getByLabel('Withdrawal year 1', { exact: true }).fill('3000000');
+  await expect(page.getByRole('alert')).toContainText('Custom withdrawals need a choice');
+  await page.getByLabel('Existing custom amounts').selectOption('add');
+  await page.getByRole('button', { name: 'Apply combined schedule' }).click();
+  await page.waitForTimeout(100);
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).drawOverrides[1]).toBe(3500000);
+});
+
+test('editing after named-pattern application also refreshes the original amount', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await prepareCustomEvents(page);
+  await page.getByLabel('Named withdrawal pattern').fill('Edit combo');
+  await page.getByRole('button', { name: 'Save named pattern' }).click();
+  const patterns = await stored(page, 'lotteryStack.drawPatterns');
+  const pattern = patterns[patterns.length - 1];
+  await page.getByLabel('Saved withdrawal patterns').selectOption(pattern.id);
+  await page.getByRole('button', { name: 'Apply pattern', exact: true }).click();
+  await page.getByLabel('Withdrawal year 1', { exact: true }).fill('3000000');
+  await expect(page.getByRole('alert')).toContainText('Custom withdrawals need a choice');
+  await page.getByLabel('Existing custom amounts').selectOption('add');
+  await page.getByRole('button', { name: 'Apply combined schedule' }).click();
+  await page.waitForTimeout(100);
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).drawOverrides[1]).toBe(3500000);
+});
+
+test('charitable bunching evaluates AGI instead of displaying template code', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await page.getByRole('button', { name: 'Estate & Legacy', exact: true }).click();
+  await page.getByRole('button', { name: '$1M', exact: true }).click();
+  await page.getByText('Cash (60% of adjusted gross income)', { exact: true }).click();
+  await page.waitForTimeout(100);
+  const text = await page.locator('main').innerText();
+  expect(text).not.toContain('{fmtCompact');
+  expect(text).toContain('$100.00M');
+  expect(text).toContain('$60.00M limit');
+});
+
+test('negative rates show validation and do not change the saved assumption', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await page.getByLabel('Municipal bond yield percentage').fill('-0.5');
+  await expect(page.getByTestId('rate-error')).toContainText('must be non-negative');
+  expect((await stored<Assumptions>(page, 'lotteryStack.assumptions')).muniYield).toBe(0.04);
+  await page.getByLabel('Municipal bond yield percentage').fill('5');
+  await page.getByRole('button', { name: 'Verify current numbers' }).click();
+  await expect(page.getByTestId('assumption-verification-report')).toContainText('6/6 checks passed');
+});
+
+test('assumption source switches between saved and current comparisons', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await page.locator('[data-tour="saveA"]').first().click();
+  await page.getByLabel('Inflation percentage').fill('6');
+  await page.getByRole('button', { name: 'Compare & decide', exact: true }).click();
+  const source = page.getByLabel('Assumption source');
+  await source.selectOption('current');
+  const currentText = await page.locator('[data-testid="scenario-decision-table"]').innerText();
+  await source.selectOption('saved');
+  const savedText = await page.locator('[data-testid="scenario-decision-table"]').innerText();
+  expect(currentText).not.toBe(savedText);
+  await expect(source).toHaveValue('saved');
+});

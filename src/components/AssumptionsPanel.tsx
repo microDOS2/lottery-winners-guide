@@ -49,6 +49,7 @@ function verify(values: Assumptions, inputs: Inputs): Check[] {
 
 export default function AssumptionsPanel({ inputs, asm, setAsm }: Props) {
   const [report, setReport] = useState<Report | null>(null);
+  const [rateError, setRateError] = useState<string | null>(null);
 
   const updateAndVerify = () => {
     const changes = changesBetween(asm, REVIEWED_ASSUMPTIONS);
@@ -58,6 +59,12 @@ export default function AssumptionsPanel({ inputs, asm, setAsm }: Props) {
   const verifyCurrent = () => setReport({ checks: verify(asm, inputs), changes: [], updated: false });
   const changeRate = (key: keyof Assumptions, value: number) => {
     setReport(null);
+    const label = ASSUMPTION_SOURCES.find((source) => source.key === key)?.label ?? String(key);
+    if (!Number.isFinite(value) || value < 0) {
+      setRateError(`${label} must be non-negative. Enter 0 or a positive percentage.`);
+      return;
+    }
+    setRateError(null);
     setAsm({ ...asm, [key]: value });
   };
 
@@ -76,6 +83,7 @@ export default function AssumptionsPanel({ inputs, asm, setAsm }: Props) {
         <button type="button" onClick={verifyCurrent} className="rounded-md border border-input bg-card px-4 py-2.5 text-sm font-medium cursor-pointer">Verify current numbers</button>
       </div>
       <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">Update installs the latest reviewed model set dated {ASSUMPTION_REVIEW_DATE} and runs calculation checks. It does not pretend to be a live market-data feed.</p>
+      {rateError && <p role="alert" data-testid="rate-error" className="mt-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">{rateError}</p>}
 
       {report && (
         <div className="mt-5 rounded-md border border-input p-4" role="status" aria-live="polite" data-testid="assumption-verification-report">
@@ -97,7 +105,7 @@ export default function AssumptionsPanel({ inputs, asm, setAsm }: Props) {
             <label className="flex flex-wrap items-center justify-between gap-3 text-sm font-medium">
               <span>{label}{!editable && <span className="ml-2 text-[12px] font-normal text-muted-foreground">(fixed rule)</span>}</span>
               <span className="flex items-center gap-2">
-                <input aria-label={`${label} percentage`} type="number" step={0.1} min={0} max={key === 'ltcgRate' ? 100 : 25} disabled={!editable} value={+(asm[key] * 100).toFixed(2)} onChange={(e) => changeRate(key, Math.max(0, (+e.target.value || 0) / 100))} className="w-28 rounded-md border border-input bg-card px-2 py-1.5 text-right font-num disabled:opacity-70" />
+                <input aria-label={`${label} percentage`} type="number" step={0.1} max={key === 'ltcgRate' ? 100 : 25} disabled={!editable} value={+(asm[key] * 100).toFixed(2)} onChange={(e) => changeRate(key, (+e.target.value || 0) / 100)} className="w-28 rounded-md border border-input bg-card px-2 py-1.5 text-right font-num disabled:opacity-70" />
                 <span className="text-muted-foreground">%</span>
               </span>
             </label>

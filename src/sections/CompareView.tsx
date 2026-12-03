@@ -90,6 +90,7 @@ export default function CompareView({ scenarios, asm, onUse, onDelete, onNoteCha
     [scenarios],
   );
   const [forecastMode, setForecastMode] = useState<'pessimistic' | 'base' | 'optimistic'>('base');
+  const [assumptionSource, setAssumptionSource] = useState<'saved' | 'current'>('saved');
   const [third, setThird] = useState('');
   const [compareYear, setCompareYear] = useState(2);
   const [copied, setCopied] = useState(false);
@@ -99,11 +100,12 @@ export default function CompareView({ scenarios, asm, onUse, onDelete, onNoteCha
     return asm;
   }, [asm, forecastMode]);
   const savedForResults = useMemo(() => saved.map((scenario) => {
+    if (assumptionSource === 'current') return { ...scenario, assumptions: scenarioAsm };
     const base = scenario.assumptions ?? scenarioAsm;
     if (forecastMode === 'pessimistic') return { ...scenario, assumptions: { ...base, eqGrowth: Math.max(0, base.eqGrowth - 0.02), ppliGrowth: Math.max(0, base.ppliGrowth - 0.02), muniYield: Math.max(0, base.muniYield - 0.005), inflation: base.inflation + 0.01 } };
     if (forecastMode === 'optimistic') return { ...scenario, assumptions: { ...base, eqGrowth: base.eqGrowth + 0.02, ppliGrowth: base.ppliGrowth + 0.02, muniYield: base.muniYield + 0.005, inflation: Math.max(0, base.inflation - 0.005) } };
     return { ...scenario, assumptions: base };
-  }), [saved, scenarioAsm, forecastMode]);
+  }), [saved, scenarioAsm, forecastMode, assumptionSource]);
   const withResults = useScenarioResults(savedForResults, scenarioAsm);
   const fitScores = useMemo(() => {
     try {
@@ -163,7 +165,7 @@ export default function CompareView({ scenarios, asm, onUse, onDelete, onNoteCha
       note: slot?.note,
       updatedAt: slot?.updatedAt,
     };
-    const url = `${location.origin}${location.pathname}#s=${encodeSharePayload({ v: 3, inputs: scenario.inputs, assumptions: scenario.assumptions ?? asm, scenario: identity })}`;
+    const url = `${location.origin}${location.pathname}#s=${encodeSharePayload({ v: 3, inputs: scenario.inputs, assumptions: assumptionSource === 'current' ? scenarioAsm : (scenario.assumptions ?? asm), scenario: identity })}`;
     try { await navigator.clipboard.writeText(url); } catch { /* clipboard blocked */ }
     setCopied(true);
     setTimeout(() => setCopied(false), 1600);
@@ -213,7 +215,10 @@ export default function CompareView({ scenarios, asm, onUse, onDelete, onNoteCha
               <button type="button" onClick={shareProposed} className="rounded-md border border-primary bg-primary/10 px-3 py-1.5 text-sm text-primary cursor-pointer">{copied ? 'Link copied' : 'Share proposed plan'}</button>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
-              <span>Forecast assumptions:</span>
+              <label className="text-[12px] font-medium text-muted-foreground">Assumption source
+              <select aria-label="Assumption source" value={assumptionSource} onChange={(e) => setAssumptionSource(e.target.value as 'saved' | 'current')} className="ml-2 rounded-md border border-input bg-card px-2 py-1 text-[12px] font-normal text-foreground"><option value="saved">Saved scenario</option><option value="current">Current plan</option></select>
+            </label>
+            <span>Forecast assumptions:</span>
               {(['pessimistic', 'base', 'optimistic'] as const).map((mode) => <button key={mode} type="button" onClick={() => setForecastMode(mode)} aria-pressed={forecastMode === mode} className={`rounded-full border px-2.5 py-1 cursor-pointer ${forecastMode === mode ? 'border-primary bg-accent font-medium' : 'border-input'}`}>{mode === 'pessimistic' ? 'Pessimistic' : mode === 'base' ? 'Starting assumptions' : 'Optimistic'}</button>)}
             </div>
           </div>

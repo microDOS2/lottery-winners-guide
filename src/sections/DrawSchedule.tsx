@@ -89,10 +89,18 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
   const [customResolution, setCustomResolution] = useState<PatternResolution['customResolution']>('');
   const [customOriginalAmounts, setCustomOriginalAmounts] = useState<Record<number, number>>({});
 
+  function clearCustomResolutions() {
+    setOneoffResolution('');
+    setOneoffOriginalAmount(undefined);
+    setCustomResolution('');
+    setCustomOriginalAmounts({});
+  }
+
   useEffect(() => {
     if (serialized !== lastApplied.current) {
-      // Scenario loads and external edits replace the local history rather than mixing schedules.
       // eslint-disable-next-line react-hooks/set-state-in-effect
+      clearCustomResolutions();
+      // Scenario loads and external edits replace the local history rather than mixing schedules.
       setHistory({ items: [snapshotOf(inputs)], index: 0 });
       setBaseline(snapshotOf(inputs));
       lastApplied.current = serialized;
@@ -121,6 +129,7 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
   const applyHistory = (index: number) => {
     const snap = history.items[index];
     if (!snap) return;
+    clearCustomResolutions();
     lastApplied.current = JSON.stringify(snap);
     lastEditKey.current = null;
     setHistory((prev) => ({ ...prev, index }));
@@ -136,10 +145,7 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
   };
 
   const togglePattern = (id: WithdrawalPatternId) => {
-    if (id === 'oneoff') {
-      setOneoffResolution('');
-      setOneoffOriginalAmount(undefined);
-    }
+    clearCustomResolutions();
     setSelectedPatterns((previous) => previous.includes(id) ? previous.filter((item) => item !== id) : [...previous, id]);
   };
   const composition = useMemo(
@@ -164,6 +170,7 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
   };
 
   const applyRange = () => {
+    clearCustomResolutions();
     if (['set', 'ramp', 'dollars-up', 'dollars-down'].includes(rangeAction) && amountA <= 0) {
       setNotice('Enter the amount before applying it to the selected years.');
       return;
@@ -198,22 +205,26 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
   };
 
   const setYear = (y: number, value: number | null) => {
+    clearCustomResolutions();
     const overrides = { ...inputs.drawOverrides };
     if (value === null) delete overrides[y]; else overrides[y] = Math.max(0, Math.round(value));
     commit({ overrides, flatDraw: inputs.flatDraw, events: { ...(inputs.drawEvents ?? {}) } }, `year:${y}:amount`);
   };
   const setEvent = (y: number, label: string) => {
+    clearCustomResolutions();
     const events = { ...(inputs.drawEvents ?? {}) };
     if (label.trim()) events[y] = label.trim(); else delete events[y];
     commit({ overrides: { ...inputs.drawOverrides }, flatDraw: inputs.flatDraw, events }, `year:${y}:event`);
   };
   const resetYear = (y: number) => {
+    clearCustomResolutions();
     const overrides = { ...inputs.drawOverrides };
     const events = { ...(inputs.drawEvents ?? {}) };
     delete overrides[y]; delete events[y];
     commit({ overrides, flatDraw: inputs.flatDraw, events });
   };
   const addEvent = () => {
+    clearCustomResolutions();
     if (eventYear < 1) { setNotice('Select the year for this event first.'); return; }
     if (eventAmount <= 0) { setNotice('Enter an amount greater than $0 for this event.'); return; }
     const label = eventLabel === 'Other event' ? customEvent.trim() : eventLabel;
@@ -240,6 +251,7 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
   }, [goalType, delayYears, legacyAmount, inputs, asm, result.core]);
 
   const applyGoal = () => {
+    clearCustomResolutions();
     if (!goalType) { setNotice('Select a goal before using the solver.'); return; }
     if (goalType === 'legacy' && legacyAmount <= 0) { setNotice('Enter the amount you want left before using the legacy solver.'); return; }
     if (goalType === 'delay' && delayYears < 2) { setNotice('Select the first withdrawal year before using the delayed-start solver.'); return; }

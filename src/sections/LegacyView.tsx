@@ -207,7 +207,7 @@ export default function LegacyView({ inputs, asm }: Props) {
               <Stat
                 label="Deductible this year"
                 value={fmtCompact(bunch.deductibleNow)}
-                sub={`${pct(bunch.limitPct, 0)} of adjusted gross income ({fmtCompact(bunch.agi)}) = ${fmtCompact(bunch.limit)} limit`}
+                sub={`${pct(bunch.limitPct, 0)} of adjusted gross income (${fmtCompact(bunch.agi)}) = ${fmtCompact(bunch.limit)} limit`}
               />
               <Stat label="Federal tax saved" value={fmtCompact(bunch.savedNow)} tone="good" sub={`At the ${pct(TOP_MARGINAL_RATE, 0)} top bracket`} />
               <Stat
