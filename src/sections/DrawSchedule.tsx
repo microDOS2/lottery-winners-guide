@@ -17,7 +17,13 @@ interface Props {
 type Overrides = Record<number, number>;
 type Events = Record<number, string>;
 interface Snapshot { overrides: Overrides; flatDraw: boolean; events: Events }
-interface NamedPattern extends Snapshot { id: string; name: string }
+interface NamedPattern extends Snapshot {
+  id: string;
+  name: string;
+  selectedPatterns?: WithdrawalPatternId[];
+  resolution?: PatternResolution;
+  rules?: Record<number, string>;
+}
 type RangeAction = 'set' | 'zero' | 'ramp' | 'percent-up' | 'percent-down' | 'dollars-up' | 'dollars-down' | 'cap' | 'clear';
 type GoalType = 'preserve' | 'legacy' | 'spenddown' | 'delay';
 
@@ -78,6 +84,8 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
   const [baseChoice, setBaseChoice] = useState<PatternResolution['baseChoice']>('');
   const [splitYear, setSplitYear] = useState(0);
   const [oneoffYear, setOneoffYear] = useState(5);
+  const [oneoffResolution, setOneoffResolution] = useState<PatternResolution['oneoffResolution']>('');
+  const [oneoffOriginalAmount, setOneoffOriginalAmount] = useState<number | undefined>(undefined);
 
   useEffect(() => {
     if (serialized !== lastApplied.current) {
@@ -126,15 +134,20 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
   };
 
   const togglePattern = (id: WithdrawalPatternId) => {
+    if (id === 'oneoff') {
+      setOneoffResolution('');
+      setOneoffOriginalAmount(undefined);
+    }
     setSelectedPatterns((previous) => previous.includes(id) ? previous.filter((item) => item !== id) : [...previous, id]);
   };
   const composition = useMemo(
-    () => composeWithdrawalPatterns(selectedPatterns, { baseChoice, splitYear, oneoffYear }, inputs, asm),
-    [selectedPatterns, baseChoice, splitYear, oneoffYear, inputs, asm],
+    () => composeWithdrawalPatterns(selectedPatterns, { baseChoice, splitYear, oneoffYear, oneoffResolution, oneoffOriginalAmount }, inputs, asm),
+    [selectedPatterns, baseChoice, splitYear, oneoffYear, oneoffResolution, oneoffOriginalAmount, inputs, asm],
   );
   const draftResult = useMemo(() => composition.snapshot
     ? computeStack({ ...inputs, drawOverrides: composition.snapshot.overrides, flatDraw: composition.snapshot.flatDraw, drawEvents: composition.snapshot.events }, asm)
     : null, [composition, inputs, asm]);
+  const amountCollision = composition.conflicts.find((conflict) => conflict.kind === 'collision');
   const applyCombined = () => {
     if (!composition.snapshot) return;
     const next: Snapshot = {
@@ -234,7 +247,14 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
   const saveNamed = (duplicate = false) => {
     const name = patternName.trim() || (duplicate ? 'Custom schedule copy' : '');
     if (!name) { setNotice('Type a name for this pattern first, or use Duplicate to make “Custom schedule copy”.'); return; }
-    const item: NamedPattern = { id: `p${Date.now()}`, name, ...snapshotOf(inputs) };
+    const item: NamedPattern = {
+      id: `p${Date.now()}`,
+      name,
+      ...snapshotOf(inputs),
+      selectedPatterns: [...selectedPatterns],
+      resolution: { baseChoice, splitYear, oneoffYear, oneoffResolution, oneoffOriginalAmount },
+      rules: { ...composition.rules },
+    };
     setPatterns((prev) => [...prev, item]);
     setSelectedPattern(item.id);
     setPatternName('');
@@ -244,6 +264,12 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
     const pattern = patterns.find((p) => p.id === id);
     if (!pattern) return;
     const next = { overrides: { ...pattern.overrides }, flatDraw: pattern.flatDraw, events: { ...pattern.events } };
+    setSelectedPatterns(pattern.selectedPatterns ?? []);
+    setBaseChoice(pattern.resolution?.baseChoice ?? '');
+    setSplitYear(pattern.resolution?.splitYear ?? 0);
+    setOneoffYear(pattern.resolution?.oneoffYear ?? 5);
+    setOneoffResolution(pattern.resolution?.oneoffResolution ?? '');
+    setOneoffOriginalAmount(pattern.resolution?.oneoffOriginalAmount);
     commit(next);
     setBaseline(next);
     setSelectedPattern(id);
@@ -294,16 +320,17 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
         <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">Choose one or more patterns. This is a draft only—your active schedule does not change until you select Apply combined schedule.</p>
         {selectedPatterns.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No patterns selected yet. Compatible choices can be combined; contradictory choices will be explained here.</p> : <p className="mt-3 text-sm"><strong>Selected:</strong> {selectedPatterns.map((id) => WITHDRAWAL_PATTERN_LABELS[id]).join(' · ')}</p>}
 
-        {composition.conflicts.map((conflict) => <div key={conflict.kind} role="alert" className="mt-3 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive"><strong>{conflict.kind === 'split' ? 'Needs year ranges' : 'Contradiction'}:</strong> {conflict.message}</div>)}
+        {composition.conflicts.map((conflict) => <div key={conflict.kind} role="alert" className="mt-3 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive"><strong>{conflict.kind === 'split' ? 'Needs year ranges' : conflict.kind === 'collision' ? 'Amount collision' : 'Contradiction'}:</strong> {conflict.message}</div>)}
 
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {selectedPatterns.includes('flat') && selectedPatterns.includes('inflated') && <label className="text-[13px] font-medium">Regular amount style<select aria-label="Base withdrawal style" value={baseChoice} onChange={(e) => setBaseChoice(e.target.value as PatternResolution['baseChoice'])} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm font-normal"><option value="">Not selected</option><option value="flat">Same amount every year</option><option value="inflated">Grow it with prices</option></select></label>}
           {selectedPatterns.includes('front') && selectedPatterns.includes('back') && <label className="text-[13px] font-medium">Pattern split year<select aria-label="Pattern split year" value={splitYear} onChange={(e) => setSplitYear(+e.target.value)} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm font-normal"><option value={0}>Not selected</option>{Array.from({ length: HORIZON - 1 }, (_, index) => index + 2).map((year) => <option key={year} value={year}>Year {year}</option>)}</select></label>}
-          {selectedPatterns.includes('oneoff') && <label className="text-[13px] font-medium">Big withdrawal year<select aria-label="One big year amount year" value={selectedPatterns.includes('skip5') && oneoffYear <= 5 ? 0 : oneoffYear} onChange={(e) => setOneoffYear(+e.target.value)} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm font-normal"><option value={0}>Not selected</option>{Array.from({ length: HORIZON - (selectedPatterns.includes('skip5') ? 5 : 0) }, (_, index) => index + (selectedPatterns.includes('skip5') ? 6 : 1)).map((year) => <option key={year} value={year}>Year {year}</option>)}</select></label>}
+          {amountCollision && <label className="text-[13px] font-medium">Same-year amount choice<select aria-label="Same-year amount choice" value={oneoffResolution} onChange={(e) => { setOneoffResolution(e.target.value as PatternResolution['oneoffResolution']); setOneoffOriginalAmount(amountCollision.existingAmount); }} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm font-normal"><option value="">Not selected</option><option value="keep">Keep existing amount of {fmt(amountCollision.existingAmount ?? 0)}</option><option value="replace">Use big-year amount of {fmt(amountCollision.bigYearAmount ?? 0)}</option><option value="add">Add them to {fmt((amountCollision.existingAmount ?? 0) + (amountCollision.bigYearAmount ?? 0))}</option></select></label>}
+          {selectedPatterns.includes('oneoff') && <label className="text-[13px] font-medium">Big withdrawal year<select aria-label="One big year amount year" value={selectedPatterns.includes('skip5') && oneoffYear <= 5 ? 0 : oneoffYear} onChange={(e) => { setOneoffYear(+e.target.value); setOneoffResolution(''); setOneoffOriginalAmount(undefined); }} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm font-normal"><option value={0}>Not selected</option>{Array.from({ length: HORIZON - (selectedPatterns.includes('skip5') ? 5 : 0) }, (_, index) => index + (selectedPatterns.includes('skip5') ? 6 : 1)).map((year) => <option key={year} value={year}>Year {year}</option>)}</select></label>}
         </div>
 
         {composition.snapshot && draftResult && <>
-          <div className="mt-3 rounded-md bg-secondary px-3 py-2 text-sm" data-testid="combined-pattern-ready"><strong>Compatible:</strong> these patterns work together. Ending balance: <strong>{fmtCompact(draftResult.stackEnd)}</strong>{draftResult.depletedYear ? ` · runs dry around year ${draftResult.depletedYear}` : ' · no shortfall in the model'}.</div>
+          <div className="mt-3 rounded-md bg-secondary px-3 py-2 text-sm" data-testid="combined-pattern-ready"><strong>Compatible:</strong> these patterns work together. Estimated yearly cash: <strong>{fmtCompact(draftResult.capacity)}</strong> · Ending balance: <strong>{fmtCompact(draftResult.stackEnd)}</strong>{draftResult.depletedYear ? ` · runs dry around year ${draftResult.depletedYear}` : ' · no shortfall in the model'}.</div>
           <details className="mt-3"><summary className="cursor-pointer text-sm font-medium text-primary">Review all 30 draft years</summary><div className="mt-2 max-h-80 overflow-auto rounded-md border border-input"><table className="w-full min-w-[560px] text-sm"><thead className="bg-secondary text-left text-[12px] text-muted-foreground"><tr><th className="px-3 py-2 font-medium">Year</th><th className="px-3 py-2 font-medium">Draft withdrawal</th><th className="px-3 py-2 font-medium">Controlling rule</th></tr></thead><tbody>{Array.from({ length: HORIZON }, (_, index) => index + 1).map((year) => <tr key={year} className="border-t border-border/60"><td className="px-3 py-2 font-num">Y{year}</td><td className="px-3 py-2 font-num">{fmt(composition.snapshot!.overrides[year] ?? 0)}</td><td className="px-3 py-2 text-muted-foreground">{composition.rules[year] ?? 'Base yearly amount'}</td></tr>)}</tbody></table></div></details>
         </>}
         <button type="button" disabled={!composition.snapshot} onClick={applyCombined} className="mt-4 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-40 cursor-pointer">Apply combined schedule</button>
