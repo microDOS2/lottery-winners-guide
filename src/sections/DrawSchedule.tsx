@@ -281,10 +281,16 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
     setNotice('Named pattern deleted. The current schedule was not changed.');
   };
   const resetSchedule = () => {
+    setSelectedPatterns([]);
+    setBaseChoice('');
+    setSplitYear(0);
+    setOneoffYear(5);
+    setOneoffResolution('');
+    setOneoffOriginalAmount(undefined);
     const next = { overrides: {}, flatDraw: inputs.flatDraw, events: {} };
     commit(next);
     setBaseline(next);
-    setNotice('All custom years and event labels were cleared.');
+    setNotice('All custom years, event labels, selected patterns, and resolution choices were cleared.');
   };
 
   const previousResult = useMemo(
@@ -292,7 +298,7 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
     [inputs, baseline, asm],
   );
   const chartData = result.projection.map((row) => ({ year: row.year, draw: Math.round(row.cash), requested: currentDesired(row.year), capacity: Math.round(row.capacity) }));
-  const hasCustom = Object.keys(inputs.drawOverrides).length > 0 || Object.keys(inputs.drawEvents ?? {}).length > 0;
+  const hasCustom = selectedPatterns.length > 0 || Object.keys(inputs.drawOverrides).length > 0 || Object.keys(inputs.drawEvents ?? {}).length > 0;
 
   return (
     <section className="hairline-card p-5" aria-labelledby="draw-workbench-title">
@@ -331,9 +337,9 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
 
         {composition.snapshot && draftResult && <>
           <div className="mt-3 rounded-md bg-secondary px-3 py-2 text-sm" data-testid="combined-pattern-ready"><strong>Compatible:</strong> these patterns work together. Estimated yearly cash: <strong>{fmtCompact(draftResult.capacity)}</strong> · Ending balance: <strong>{fmtCompact(draftResult.stackEnd)}</strong>{draftResult.depletedYear ? ` · runs dry around year ${draftResult.depletedYear}` : ' · no shortfall in the model'}.</div>
-          <details className="mt-3"><summary className="cursor-pointer text-sm font-medium text-primary">Review all 30 draft years</summary><div className="mt-2 max-h-80 overflow-auto rounded-md border border-input"><table className="w-full min-w-[560px] text-sm"><thead className="bg-secondary text-left text-[12px] text-muted-foreground"><tr><th className="px-3 py-2 font-medium">Year</th><th className="px-3 py-2 font-medium">Draft withdrawal</th><th className="px-3 py-2 font-medium">Controlling rule</th></tr></thead><tbody>{Array.from({ length: HORIZON }, (_, index) => index + 1).map((year) => <tr key={year} className="border-t border-border/60"><td className="px-3 py-2 font-num">Y{year}</td><td className="px-3 py-2 font-num">{fmt(composition.snapshot!.overrides[year] ?? 0)}</td><td className="px-3 py-2 text-muted-foreground">{composition.rules[year] ?? 'Base yearly amount'}</td></tr>)}</tbody></table></div></details>
+          <details className="mt-3"><summary className="cursor-pointer text-sm font-medium text-primary">Review all 30 draft years</summary><div className="mt-2 max-h-80 overflow-auto rounded-md border border-input"><table className="w-full min-w-[560px] text-sm"><thead className="bg-secondary text-left text-[12px] text-muted-foreground"><tr><th className="px-3 py-2 font-medium">Year</th><th className="px-3 py-2 font-medium">Draft withdrawal</th><th className="px-3 py-2 font-medium">Controlling rule</th></tr></thead><tbody>{Array.from({ length: HORIZON }, (_, index) => index + 1).map((year) => <tr key={year} className="border-t border-border/60"><td className="px-3 py-2 font-num">Y{year}</td><td className="px-3 py-2 font-num">{year === 1 ? fmt(drawForYear({ ...inputs, drawOverrides: composition.snapshot!.overrides, flatDraw: composition.snapshot!.flatDraw }, asm, 1)) : fmt(composition.snapshot!.overrides[year] ?? 0)}</td><td className="px-3 py-2 text-muted-foreground">{year === 1 && composition.snapshot!.overrides[year] === undefined ? 'Year 1 reserve (first-year spending + setup costs)' : (composition.rules[year] ?? 'Base yearly amount')}</td></tr>)}</tbody></table></div></details>
         </>}
-        <button type="button" disabled={!composition.snapshot} onClick={applyCombined} className="mt-4 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-40 cursor-pointer">Apply combined schedule</button>
+        <button type="button" disabled={selectedPatterns.length === 0 || !composition.snapshot} onClick={applyCombined} className="mt-4 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-40 cursor-pointer">Apply combined schedule</button>
       </div>
 
       <div className="mt-5 rounded-md border border-input p-4">
