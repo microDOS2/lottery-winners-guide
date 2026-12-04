@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { computeStack, drawForYear, fmt, fmtCompact, HORIZON, solveSpendForTarget, type Assumptions, type Inputs, type StackResult } from '../lib/calc';
+import { computeStack, drawForYear, fmt, fmtCompact, HORIZON, solveSpendForTarget, pct, type Assumptions, type Inputs, type StackResult } from '../lib/calc';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell, LabelList } from 'recharts';
+import { Explainer } from '../components/widgets';
 import { Copy, Redo2, Undo2 } from 'lucide-react';
 import AmountControl from '../components/AmountControl';
 import type { ControlMode } from '../lib/options';
@@ -27,13 +28,13 @@ interface NamedPattern extends Snapshot {
 type RangeAction = 'set' | 'zero' | 'ramp' | 'percent-up' | 'percent-down' | 'dollars-up' | 'dollars-down' | 'cap' | 'clear';
 type GoalType = 'preserve' | 'legacy' | 'spenddown' | 'delay';
 
-const PATTERNS: Array<{ id: string; label: string; hint: string }> = [
-  { id: 'flat', label: 'Same amount every year', hint: 'A flat check, forever. More stays compounding than with inflation-linked.' },
-  { id: 'inflated', label: 'Grow it with prices', hint: 'The check rises with inflation, so your lifestyle stays constant in real terms.' },
-  { id: 'front', label: 'More early, less later', hint: '1.5× the target for 10 years, then half. For people who want the big life now.' },
-  { id: 'back', label: 'Less early, more later', hint: 'Half the target for 10 years, then 1.5×. For people who want to leave more money invested early on.' },
-  { id: 'oneoff', label: 'One big year (year 5)', hint: '4× the target in year 5 — a house, a business, a dream — and the normal target otherwise.' },
-  { id: 'skip5', label: 'Just grow for 5 years first', hint: '$0 for five years, then the normal target. Maximum compounding up front.' },
+const PATTERNS: Array<{ id: string; label: string; impact: string }> = [
+  { id: 'flat', label: 'Same amount every year', impact: 'Keeps the same dollar withdrawal every year. Inflation reduces what each check can buy. This usually leaves more money invested than inflation-linked withdrawals.' },
+  { id: 'inflated', label: 'Grow it with prices', impact: 'Starts with your target withdrawal and increases it each year using the observed CPI rate. The goal is to keep buying power steady, so later withdrawals are larger in dollars and may reduce compounding faster.' },
+  { id: 'front', label: 'More early, less later', impact: 'Pays 1.5× your regular amount for the first 10 years, then 0.5× from year 11 onward. This moves more spending into the early years and generally reduces later compounding.' },
+  { id: 'back', label: 'Less early, more later', impact: 'Pays 0.5× your regular amount for the first 10 years, then 1.5× from year 11 onward. This leaves more invested early, then increases spending later.' },
+  { id: 'oneoff', label: 'One big year (year 5)', impact: 'Uses 4× your regular amount in year 5 and the normal amount otherwise. If that year already has a custom amount, you must choose Keep, Replace, or Add before applying the pattern.' },
+  { id: 'skip5', label: 'Just grow for 5 years first', impact: 'Sets years 1–5 to $0, then resumes your regular amount. This leaves more invested for five years. A big withdrawal in year 5 conflicts with this choice.' },
 ];
 const RANGE_ACTIONS: Array<{ id: RangeAction; label: string }> = [
   { id: 'set', label: 'Set exact amount' }, { id: 'zero', label: 'Set to $0' },
@@ -354,7 +355,8 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
         {PATTERNS.map((p) => {
           const id = p.id as WithdrawalPatternId;
           const selected = selectedPatterns.includes(id);
-          return <button type="button" key={p.id} aria-pressed={selected} onClick={() => togglePattern(id)} title={p.hint} className={`rounded-lg border px-3 py-2.5 text-left text-sm font-medium cursor-pointer ${selected ? 'border-primary bg-accent text-primary' : 'border-input bg-card hover:border-primary hover:text-primary'}`}>{p.label}{selected && <span className="ml-2 text-[11px] font-semibold">Selected</span>}</button>;
+          const impact = id === 'inflated' ? `${p.impact} The current observed CPI rate is ${pct(asm.inflation, 2)}.` : p.impact;
+          return <div key={p.id} className="relative"><button type="button" aria-pressed={selected} onClick={() => togglePattern(id)} className={`h-full w-full rounded-lg border px-3 py-2.5 pr-11 text-left text-sm font-medium cursor-pointer ${selected ? 'border-primary bg-accent text-primary' : 'border-input bg-card hover:border-primary hover:text-primary'}`}>{p.label}{selected && <span className="ml-2 text-[11px] font-semibold">Selected</span>}</button><span className="absolute right-0 top-1/2 -translate-y-1/2"><Explainer text={impact} label={`Explain ${p.label}`} /></span></div>;
         })}
       </div>
 

@@ -674,6 +674,50 @@ test('source failures are visible and never reported as live matches', async ({ 
   await expect(page.getByTestId('source-check-inflation').getByRole('link', { name: 'Proof: OECD CPI observations and API proof' })).toBeVisible();
 });
 
+test('all withdrawal-pattern buttons expose impact tooltips without changing selection', async ({ page, browser }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+
+  const cases = [
+    ['Same amount every year', 'Keeps the same dollar withdrawal every year'],
+    ['Grow it with prices', 'The current observed CPI rate is 3.74%'],
+    ['More early, less later', 'Pays 1.5× your regular amount for the first 10 years'],
+    ['Less early, more later', 'Pays 0.5× your regular amount for the first 10 years'],
+    ['One big year (year 5)', 'Uses 4× your regular amount in year 5'],
+    ['Just grow for 5 years first', 'Sets years 1–5 to $0'],
+  ];
+  for (const [label, explanation] of cases) {
+    const info = page.getByRole('button', { name: `Explain ${label}`, exact: true });
+    await expect(info).toBeVisible();
+    await info.hover();
+    const tooltip = page.locator('[data-slot="tooltip-content"]:visible').last();
+    await expect(tooltip).toContainText(explanation);
+    await expect(page.getByRole('button', { name: label, exact: true })).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.press('Escape');
+  }
+
+  const keyboardInfo = page.getByRole('button', { name: 'Explain Same amount every year', exact: true });
+  await keyboardInfo.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-slot="tooltip-content"]:visible').last()).toContainText('Inflation reduces what each check can buy');
+
+  const mobileContext = await browser.newContext({ viewport: { width: 320, height: 900 }, hasTouch: true, isMobile: true });
+  const mobile = await mobileContext.newPage();
+  await fresh(mobile);
+  await sample(mobile);
+  await mobile.locator('select[aria-label="Sections"]').selectOption('calc');
+  await mobile.getByRole('button', { name: 'Explain Grow it with prices', exact: true }).tap();
+  const tooltip = mobile.locator('[data-slot="tooltip-content"]:visible').last();
+  await expect(tooltip).toContainText('The current observed CPI rate is 3.74%');
+  const box = await tooltip.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(320);
+  expect(await mobile.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await mobileContext.close();
+});
+
 test('flat base and one big year compose without losing existing named events', async ({ page }) => {
   await fresh(page);
   await sample(page);

@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Info } from 'lucide-react';
 import { useExplain } from '../explainNav';
@@ -41,13 +41,15 @@ export function Stat({
   );
 }
 
-export function Explainer({ text, more }: { text: string; more?: string }) {
+export function Explainer({ text, more, label = 'What does this mean?' }: { text: string; more?: string; label?: string }) {
+  const [open, setOpen] = useState(false);
   return (
-    <Tooltip>
+    <Tooltip open={open} onOpenChange={setOpen}>
       <TooltipTrigger asChild>
         <button
           type="button"
-          aria-label="What does this mean?"
+          aria-label={label}
+          onClick={(event) => { event.preventDefault(); event.stopPropagation(); setOpen(true); }}
           className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground/70 hover:text-primary transition-colors cursor-help"
         >
           <Info className="h-4 w-4" />
