@@ -137,15 +137,11 @@ export default function AssumptionsPanel({ inputs, asm, setAsm, lastCalculationC
         <button type="button" disabled={checking} aria-busy={checking} onClick={() => runVerification(true)} className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground cursor-pointer disabled:cursor-wait disabled:opacity-70"><RefreshCw className={`h-4 w-4 ${checking ? 'animate-spin' : ''}`} />{checking ? 'Checking official sources…' : 'Update & verify'}</button>
         <button type="button" disabled={checking} onClick={() => runVerification(false)} className="rounded-md border border-input bg-card px-4 py-2.5 text-sm font-medium cursor-pointer disabled:cursor-wait disabled:opacity-70">{checking ? 'Checking official sources…' : 'Verify current numbers'}</button>
       </div>
-      <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground" data-testid="panel-last-calculation-check">
-        Last calculation check: {lastCalculationCheck ? <time dateTime={lastCalculationCheck}>{formatCalculationCheck(lastCalculationCheck)}</time> : 'Not run yet'}
-      </p>
-      <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">Both buttons check calculations and public sources. Update also applies the reviewed rates and latest observed CPI. Public source URLs are retrieved through the AllOrigins read-only relay because browsers block direct cross-site reads; your planner inputs are never sent.</p>
       {rateError && <p role="alert" data-testid="rate-error" className="mt-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">{rateError}</p>}
       {actionError && <p role="alert" data-testid="source-action-error" className="mt-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">{actionError}</p>}
 
       {report && (
-        <div className="mt-5 rounded-md border border-input p-4" role="status" aria-live="polite" data-testid="assumption-verification-report">
+        <div className="mt-4 rounded-md border border-input p-4" role="status" aria-live="polite" data-testid="assumption-verification-report">
           <div className="flex items-center gap-2">
             {report.checks.every((c) => c.pass) ? <CheckCircle2 className="h-5 w-5 stat-good" /> : <XCircle className="h-5 w-5 text-destructive" />}
             <h4 className="font-display text-base font-semibold">{report.checks.filter((c) => c.pass).length}/{report.checks.length} arithmetic checks passed {report.updated ? 'after update' : 'for your current numbers'}</h4>
@@ -167,6 +163,11 @@ export default function AssumptionsPanel({ inputs, asm, setAsm, lastCalculationC
           <p className="mt-3 text-[12.5px] leading-relaxed text-muted-foreground">Arithmetic checks verify model consistency. Source checks verify retrieved evidence, not future returns, insurance illustrations, or legal/tax outcomes.</p>
         </div>
       )}
+
+      <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground" data-testid="panel-last-calculation-check">
+        Last calculation check: {lastCalculationCheck ? <time dateTime={lastCalculationCheck}>{formatCalculationCheck(lastCalculationCheck)}</time> : 'Not run yet'}
+      </p>
+      <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">Both buttons check calculations and public sources. Update also applies the reviewed rates and latest observed CPI. Public source URLs are retrieved through the AllOrigins read-only relay because browsers block direct cross-site reads; your planner inputs are never sent.</p>
 
       <div className="mt-5 space-y-5">
         {ASSUMPTION_SOURCES.map(({ key, label, editable, kind, basis, asOf, links }) => (
