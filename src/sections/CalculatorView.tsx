@@ -321,7 +321,7 @@ function PpliChoice({ inp, setInputs }: { inp: Inputs; setInputs: Props['setInpu
             <strong>Who is insured?</strong> Usually you. <strong>Who benefits?</strong> The beneficiaries you name, through the death benefit. It can also provide tax-advantaged investment growth when structured correctly. It does not insure the lottery principal, prevent lawsuits, or protect against market losses.
           </p>
         </div>
-        <button type="button" onClick={() => setInputs((prev) => ({ ...prev, ppliEnabled: !enabled, ...(enabled ? { ppliFeeMode: 'none' as const, ppliFee: 0 } : {}) }))} className={`rounded-full px-4 py-2 text-sm font-medium cursor-pointer ${enabled ? 'bg-primary text-primary-foreground' : 'border border-input bg-card text-muted-foreground'}`}>
+        <button type="button" onClick={() => setInputs((prev) => ({ ...prev, ppliEnabled: !enabled, ...(enabled ? { ppliFeeMode: 'none' as const, ppliFee: 0 } : {}) }))} className={`min-h-11 rounded-full px-4 py-2 text-sm font-medium cursor-pointer ${enabled ? 'bg-primary text-primary-foreground' : 'border border-input bg-card text-muted-foreground'}`}>
           {enabled ? 'Included — remove it' : 'Not included — explore private placement life insurance (PPLI)'}
         </button>
       </div>
@@ -417,6 +417,7 @@ export function InsuranceChargePlanner({ inp, r, setInputs }: { inp: Inputs; r: 
     <div className="rounded-md border border-input p-4" data-testid="insurance-charge-planner">
       <h3 className="font-display text-lg font-semibold">Insurance policy charge</h3>
       <p className="mt-1 text-sm leading-relaxed text-muted-foreground">This is the insurance company’s yearly policy charge. It is separate from trustee, attorney, certified public accountant (CPA), and limited liability company (LLC) costs. If you do not have a quote, choose a planning scenario or deliberately model $0.</p>
+      {r.ppli <= 0 && <p role="status" data-testid="ppli-zero-allocation-reminder" className="mt-3 rounded-md bg-accent px-3 py-2 text-sm leading-relaxed text-accent-foreground"><strong>Policy allocation is $0.</strong> A percentage-based insurance charge is therefore $0 too. Choose a policy allocation in step 4 before treating this as an active-policy estimate; no allocation or charge is selected for you.</p>}
       <label className="mt-3 block text-sm font-medium">How should the model handle this charge?
         <select data-choice="ppli-fee" className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-normal" value={mode} onChange={(e) => applyMode(e.target.value as 'unset' | 'none' | 'rate' | 'fixed')}>
           <option value="unset">Not selected — choose a charge scenario</option><option value="none">Deliberately model $0 insurance charges</option><option value="rate">Percentage of the policy each year</option><option value="fixed">Fixed dollar amount from my quote</option>
@@ -448,7 +449,7 @@ function ManualAlloc({ inputs, setInputs }: { inputs: Inputs; setInputs: Props['
       ] as const).map(([k, label, v]) => (
         <div key={k}>
           <div className="flex justify-between text-sm"><span>{label}</span><span className="font-num">{Math.round(v * 100)}%</span></div>
-          <Slider value={[Math.round(v * 100)]} min={0} max={100} step={1} onValueChange={([x]) => upd(k, x / 100)} />
+          <Slider aria-label={`${label} allocation percentage`} value={[Math.round(v * 100)]} min={0} max={100} step={1} onValueChange={([x]) => upd(k, x / 100)} />
         </div>
       ))}
       <p className="text-[15px] text-muted-foreground">Each slider stands on its own. Moving one does not change the other two. No allocation is selected until you choose it.</p>
