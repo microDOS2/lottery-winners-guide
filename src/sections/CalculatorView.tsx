@@ -387,7 +387,7 @@ export function AnnualFeePlanner({ inp, setInputs }: { inp: Inputs; setInputs: P
       {(mode === 'basic' || mode === 'full' || mode === 'complex' || mode === 'custom') && <FeeComparisonNote actual={inp.annualAdmin} allowance={mode === 'custom' ? adminTotal(ADMIN_PRESETS.basic.items) : adminTotal(ADMIN_PRESETS[mode].items)} label="basic planning allowance" />}
       {mode === 'unset' && <p className="mt-3 rounded-md bg-accent px-3 py-2 text-sm text-accent-foreground">No annual-cost scenario is selected. Choose $0 deliberately or select an allowance; the projection is not complete until you decide.</p>}
       {mode === 'none' && <p className="mt-3 rounded-md bg-accent px-3 py-2 text-sm text-accent-foreground">You deliberately chose $0. The projection excludes trustee, tax, legal, and entity-maintenance costs.</p>}
-      <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">The total shown is the exact amount used in the projection. Fixed-dollar annual costs rise with the observed PCE inflation rate currently used in the model. Foreign structures and multi-jurisdiction filings can cost substantially more; replace these allowances with real quotes when you have them.</p>
+      <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">The total shown is the exact amount used in the projection. Fixed-dollar annual costs rise with the observed CPI inflation rate currently used in the model. Foreign structures and multi-jurisdiction filings can cost substantially more; replace these allowances with real quotes when you have them.</p>
     </div>
   );
 }
