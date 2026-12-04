@@ -605,7 +605,7 @@ test('verification buttons share a persistent calculation-check timestamp withou
   const firstVisibleTimestamp = await panelTimestamp.textContent();
   expect(firstVisibleTimestamp).toBe(await footerTimestamp.textContent());
   await expect(page.getByText('Rate set reviewed: December 4, 2026')).toBeVisible();
-  await expect(page.getByText(/Rates reviewed: December 2026/)).toBeVisible();
+  await expect(page.getByText(/Rates reviewed: December 4, 2026/i)).toBeVisible();
 
   await page.reload();
   await fineTune(page);
@@ -1064,11 +1064,23 @@ test('invalid rates use failure-specific wording', async ({ page }) => {
   await fresh(page);
   await sample(page);
   await fineTune(page);
-  await page.getByLabel('Municipal bond yield percentage').fill('999');
+  const input = page.getByLabel('Municipal bond yield percentage');
+  await input.fill('999');
+  await expect(page.getByTestId('rate-error')).toContainText('allows 0%–25%');
+  expect((await stored<Assumptions>(page, 'lotteryStack.assumptions')).muniYield).toBe(0.04);
+
+  // Also cover an invalid value restored from an older or externally edited saved plan.
+  await page.evaluate(() => {
+    const assumptions = JSON.parse(localStorage.getItem('lotteryStack.assumptions') || '{}');
+    assumptions.muniYield = 9.99;
+    localStorage.setItem('lotteryStack.assumptions', JSON.stringify(assumptions));
+  });
+  await page.reload();
+  await fineTune(page);
   await page.getByRole('button', { name: 'Verify current numbers' }).click();
   const report = await page.getByTestId('assumption-verification-report').innerText();
-  expect(report).toContain('One or more rates is outside its permitted range');
-  expect(report).not.toContain('Every rate is finite and within its permitted range');
+  expect(report).toContain('One or more rates is outside its displayed range');
+  expect(report).not.toContain('Every rate is finite and within its displayed range');
 });
 
 test('empty updatedAt is rejected without changing the current plan', async ({ page }) => {
@@ -1156,4 +1168,135 @@ test('assumption source switches between saved and current comparisons', async (
   const savedText = await page.locator('[data-testid="scenario-decision-table"]').innerText();
   expect(currentText).not.toBe(savedText);
   await expect(source).toHaveValue('saved');
+});
+
+
+test('every editable assumption enforces its displayed maximum without changing the saved plan', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  const before = await stored<Assumptions>(page, 'lotteryStack.assumptions');
+  const fields = [
+    ['Municipal bond yield', 'muniYield'],
+    ['Policy growth before charges', 'ppliGrowth'],
+    ['Policy yearly withdrawal rate', 'ppliDraw'],
+    ['Equity growth', 'eqGrowth'],
+    ['Stock yearly withdrawal rate', 'eqDraw'],
+    ['Equity dividends', 'divYield'],
+  ] as const;
+
+  await expect(page.getByText('Permitted range: 0–25%', { exact: true })).toHaveCount(fields.length);
+  await expect(page.getByText('Read only', { exact: true })).toHaveCount(2);
+  for (const [label, key] of fields) {
+    const input = page.getByLabel(`${label} percentage`, { exact: true });
+    const previous = await input.inputValue();
+    await input.fill('26');
+    await expect(page.getByTestId('rate-error')).toContainText(`${label} allows 0%–25%`);
+    await expect(page.getByTestId('rate-error')).toContainText('nothing was recalculated');
+    await expect(input).toHaveValue(previous);
+    await expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect((await stored<Assumptions>(page, 'lotteryStack.assumptions'))[key]).toBe(before[key]);
+  }
+  expect(await stored<Assumptions>(page, 'lotteryStack.assumptions')).toEqual(before);
+
+  const boundary = page.getByLabel('Equity growth percentage', { exact: true });
+  await boundary.fill('25');
+  await expect(page.getByTestId('rate-error')).toHaveCount(0);
+  expect((await stored<Assumptions>(page, 'lotteryStack.assumptions')).eqGrowth).toBe(0.25);
+});
+
+test('CPI badge distinguishes packaged and retrieved observation months without hidden updates', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  const badge = page.getByTestId('cpi-observation-badge');
+  await expect(badge).toHaveText('Packaged observation: September 2026');
+  await expect(page.getByText(/OECD inflation is retrieved directly/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Verify current numbers' }).click();
+  await expect(page.getByTestId('assumption-verification-report')).toBeVisible();
+  await expect(badge).toHaveText('Source observation: September 2026');
+  expect(await modelInflation(page)).toBe(0.0374);
+
+  await page.unroute('https://sdmx.oecd.org/**/*');
+  await page.route('https://sdmx.oecd.org/**/*', async (route) => {
+    const header = 'STRUCTURE,STRUCTURE_ID,ACTION,REF_AREA,FREQ,METHODOLOGY,MEASURE,UNIT_MEASURE,EXPENDITURE,ADJUSTMENT,TRANSFORMATION,TIME_PERIOD,OBS_VALUE,OBS_STATUS,UNIT_MULT,BASE_PER,DURABILITY,DECIMALS';
+    const row = 'DATAFLOW,OECD.SDD.TPS:DSD_PRICES@DF_PRICES_ALL(1.0),I,USA,M,N,CPI,PA,_T,N,GY,2026-10,4.25,A,,,,2';
+    await route.fulfill({ status: 200, contentType: 'text/csv', body: `${header}\n${row}` });
+  });
+  await page.getByRole('button', { name: 'Update & verify' }).click();
+  await expect(page.getByTestId('assumption-verification-report')).toContainText('after update');
+  await expect(badge).toHaveText('Source observation: October 2026');
+  expect(await modelInflation(page)).toBe(0.0425);
+});
+
+test('packaged-source notice retries failed live sources without claiming a match', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  let relayCalls = 0;
+  await page.unroute('https://api.allorigins.win/*');
+  await page.route('https://api.allorigins.win/*', async (route) => {
+    relayCalls += 1;
+    await route.fulfill({ status: 503, body: 'Source unavailable' });
+  });
+
+  await page.getByRole('button', { name: 'Verify current numbers' }).click();
+  await expect(page.getByTestId('packaged-source-notice')).toBeVisible();
+  await expect(page.getByTestId('packaged-source-notice')).toContainText('No live match is claimed');
+  const firstRoundCalls = relayCalls;
+  expect(firstRoundCalls).toBe(10);
+
+  await page.getByRole('button', { name: 'Retry live sources' }).click();
+  await expect(page.getByRole('button', { name: 'Retry live sources' })).toBeEnabled();
+  expect(relayCalls).toBe(firstRoundCalls + 10);
+  expect(await modelInflation(page)).toBe(0.0374);
+});
+
+test('PPLI zero-allocation reminder explains the zero charge and clears after allocation', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await page.getByTitle('The slider sets the split. Click to set your own mix.').click();
+  await page.getByRole('button', { name: /Not included — explore private placement life insurance/ }).click();
+
+  const reminder = page.getByTestId('ppli-zero-allocation-reminder');
+  await expect(reminder).toBeVisible();
+  await expect(reminder).toContainText('Policy allocation is $0');
+  await expect(reminder).toContainText('percentage-based insurance charge is therefore $0');
+
+  const policySlider = page.getByRole('slider', { name: 'Insurance policy allocation percentage' });
+  await policySlider.focus();
+  await policySlider.press('End');
+  await expect(reminder).toHaveCount(0);
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).manual.b).toBe(1);
+});
+
+test('welcome and footer share the source-review date and welcome controls meet touch sizing', async ({ page }) => {
+  await fresh(page);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.evaluate(() => localStorage.removeItem('lotteryStack.welcomed'));
+  await page.reload();
+  const dialog = page.getByRole('dialog', { name: 'Welcome' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('Rates reviewed: December 4, 2026');
+  await expect(dialog).not.toContainText('Rates verified November 2026');
+  expect(await page.locator('footer').innerText()).toMatch(/Rates reviewed: December 4, 2026/i);
+  for (const button of await dialog.getByRole('button').all()) {
+    expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  }
+});
+
+test('320px high-frequency navigation controls are at least 44px without page overflow', async ({ page }) => {
+  await fresh(page);
+  await page.setViewportSize({ width: 320, height: 568 });
+  const home = page.getByRole('button', { name: /Lottery Winners guide/ }).first();
+  const sections = page.locator('select[aria-label="Sections"]');
+  expect((await home.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  expect((await sections.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await sections.selectOption('calc');
+  await page.getByRole('spinbutton', { name: 'Prize amount ($)', exact: true }).waitFor();
+  expect((await page.getByRole('button', { name: 'Update & verify' }).boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  expect((await page.getByRole('button', { name: 'Verify current numbers' }).boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
