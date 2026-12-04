@@ -324,7 +324,7 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
           </tbody>
         </table>
         <p className="mt-2 text-muted-foreground">
-          Fixed-dollar fees rise with the inflation assumption each year. Percentage-based insurance charges follow each year’s projected policy balance. All included fees are deducted from the investments and reduce what is left.
+          Fixed-dollar fees rise with the observed PCE inflation rate currently used in the model each year. Percentage-based insurance charges follow each year’s projected policy balance. All included fees are deducted from the investments and reduce what is left.
         </p>
       </section>
 
@@ -352,7 +352,7 @@ export default function PlanSummary({ inputs: inp, asm, result: r, scenarios, se
           <li>Insurance growth: {pct(asm.ppliGrowth)} before charges; modeled policy yearly withdrawal: {pct(asm.ppliDraw)}</li>
           <li>Equity growth: {pct(asm.eqGrowth)}; modeled stock yearly withdrawal: {pct(asm.eqDraw)}; dividend yield: {pct(asm.divYield)}</li>
           <li>Long-term capital-gains rate plus net investment income tax (NIIT): {pct(asm.ltcgRate)}</li>
-          <li>Inflation: {pct(asm.inflation)} (spending target and typed fees grow at this rate)</li>
+          <li>Observed PCE inflation: {pct(asm.inflation)} (spending target and typed fees grow at this observed rate)</li>
           <li>Federal brackets and the standard deduction are 2026 figures; the {st.name} top rate is {pct(st.rate)}.</li>
           <li>Projections run {HORIZON} years. They are model outputs, not forecasts.</li>
         </ul>

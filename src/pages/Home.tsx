@@ -713,7 +713,7 @@ export default function Home() {
             certified public accountants (CPAs), and fiduciaries before acting on anything here.
           </p>
           <p className="mt-2 font-mono text-[13.5px] uppercase tracking-wider text-muted-foreground/70">
-            Rates reviewed: November 2026 · For personal use · v1.0
+            Rates reviewed: December 2026 · For personal use · v1.0
           </p>
           <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground" data-testid="footer-last-calculation-check">
             Last calculation check: {lastCalculationCheck ? <time dateTime={lastCalculationCheck}>{formatCalculationCheck(lastCalculationCheck)}</time> : 'Not run yet'}
