@@ -1,12 +1,13 @@
 # Lottery Trust Stack
 
-A personal planning model for lottery winners: structure a 4-entity trust stack, generate tax-free income, and keep compounding for 25 years.
+A personal planning model for lottery winners: structure a 4-entity trust stack, generate tax-free income, and keep compounding for 30 years.
 
 **Educational math model — not tax, legal, or financial advice.** Figures use approximate 2026 federal/state rates. Run everything past a licensed attorney and CPA before acting.
 
 ## What's inside
 
-- **Calculator** — the original dashboard, rebuilt: prize → taxes → 4-entity stack (Master Trust reserves, DAPT with muni ladder + direct-indexed equities, PPLI trust, anonymous WY LLC). Verified 2026 rates, corrected 25-year projection, and a taxable-baseline comparison that isolates what the structure is worth.
+- **Calculator** — the original dashboard, rebuilt: prize → taxes → 4-entity stack (Master Trust reserves, DAPT with muni ladder + direct-indexed equities, PPLI trust, anonymous WY LLC). Verified 2026 rates, corrected 30-year projection, and a taxable-baseline comparison that isolates what the structure is worth.
+- **Observed inflation and source checks** — direct OECD CPI retrieval, dated evidence, and proof links for every percentage. One-time life events include explicit replace/add choices and visible withdrawal equations.
 - **Income ↔ Growth dial** — reallocates the core between income engines and growth engines; the frontier chart shows the tradeoff across every dial position.
 - **Strategy Library** — plain-English cards: the three engines plus buy-borrow-die leverage, Opportunity Zones (OZ 2.0), QSBS, the $15M dynasty-trust layer, and CRTs/DAFs — each with eligibility, mechanics, and watch-outs.
 - **Annuity vs Lump Sum** — 30-year graduated-annuity vs. cash-option-invested, with the honest answer to "which wins" and when it flips.
@@ -57,7 +58,7 @@ jobs:
       - uses: actions/deploy-pages@v4
 ```
 
-3. Push. Your site appears at `https://<username>.github.io/lottery-trust-stack/`.
+3. Push. Your site appears at `https://<username>.github.io/lottery-winners-guide/`.
 
 > **Note:** Pages on a *private* repo requires GitHub Pro. Either make the repo public (it contains no secrets), or keep it private and share the built `dist/` with friends directly.
 
