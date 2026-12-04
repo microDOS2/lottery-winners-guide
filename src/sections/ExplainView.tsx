@@ -185,7 +185,7 @@ export default function ExplainView({ inputs, asm }: { inputs: Inputs; asm: Assu
       <section id="assumptions" className="hairline-card scroll-mt-24 p-6">
         <h2 className="font-display text-2xl font-semibold">The rates on your numbers</h2>
         <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-          Bonds {pct(asm.muniYield)}. Stocks, growth {pct(asm.eqGrowth)}. Stocks, the amount spent {pct(asm.eqDraw)}. Policy growth {pct(asm.ppliGrowth)}. Policy yearly withdrawal {pct(asm.ppliDraw)}. Inflation {pct(asm.inflation)}. These are the rates on the calculator. Change them there and every figure on this page changes with them. They are not a promise about the next 30 years.
+          Bonds {pct(asm.muniYield)}. Stocks, growth {pct(asm.eqGrowth)}. Stocks, the amount spent {pct(asm.eqDraw)}. Policy growth {pct(asm.ppliGrowth)}. Policy yearly withdrawal {pct(asm.ppliDraw)}. Observed PCE inflation {pct(asm.inflation)}. These are the rates on the calculator. Change the editable rates there and refresh observed data with the verification buttons; every figure on this page changes with them. They are not a promise about the next 30 years.
         </p>
       </section>
     </div>
