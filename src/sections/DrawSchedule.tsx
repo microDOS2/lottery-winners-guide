@@ -337,6 +337,8 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
   );
   const chartData = result.projection.map((row) => ({ year: row.year, draw: Math.round(row.cash), requested: currentDesired(row.year), capacity: Math.round(row.capacity) }));
   const hasCustom = selectedPatterns.length > 0 || Object.keys(inputs.drawOverrides).length > 0 || Object.keys(inputs.drawEvents ?? {}).length > 0;
+  const activeOverrideEntries = Object.entries(inputs.drawOverrides).sort(([a], [b]) => Number(a) - Number(b));
+  const activeEventEntries = Object.entries(inputs.drawEvents ?? {}).sort(([a], [b]) => Number(a) - Number(b));
 
   return (
     <section className="hairline-card p-5" aria-labelledby="draw-workbench-title">
@@ -351,12 +353,20 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
         </div>
       </div>
 
+      <div className="mt-4 rounded-md border border-primary/30 bg-accent px-4 py-3" aria-label="Active schedule summary" data-testid="active-schedule-summary">
+        <p className="text-sm font-semibold text-accent-foreground">Active schedule: {inputs.flatDraw ? 'Flat dollar withdrawals' : `Inflation-linked at ${pct(asm.inflation, 2)}`}</p>
+        <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{inputs.flatDraw ? 'The regular amount stays the same in dollars until you apply a different schedule.' : 'Regular withdrawal amounts increase at this rate until you apply a different schedule.'}</p>
+        <p className="mt-2 text-[13px] text-muted-foreground" data-testid="active-schedule-overrides"><strong>Saved custom amounts:</strong> {activeOverrideEntries.length > 0 ? activeOverrideEntries.map(([year, amount]) => `Y${year} ${fmtCompact(amount)}`).join(' · ') : 'None'}</p>
+        {activeEventEntries.length > 0 && <p className="mt-1 text-[13px] text-muted-foreground" data-testid="active-schedule-events"><strong>Saved event labels:</strong> {activeEventEntries.map(([year, label]) => `Y${year} ${label}`).join(' · ')}</p>}
+        <p className="mt-2 text-[13px] font-medium text-accent-foreground">Pattern buttons below are drafts. They do not change the active schedule until you select Apply combined schedule.</p>
+      </div>
+
       <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {PATTERNS.map((p) => {
           const id = p.id as WithdrawalPatternId;
           const selected = selectedPatterns.includes(id);
           const impact = id === 'inflated' ? `${p.impact} The current observed CPI rate is ${pct(asm.inflation, 2)}.` : p.impact;
-          return <div key={p.id} className="relative"><button type="button" aria-pressed={selected} onClick={() => togglePattern(id)} className={`h-full w-full rounded-lg border px-3 py-2.5 pr-11 text-left text-sm font-medium cursor-pointer ${selected ? 'border-primary bg-accent text-primary' : 'border-input bg-card hover:border-primary hover:text-primary'}`}>{p.label}{selected && <span className="ml-2 text-[11px] font-semibold">Selected</span>}</button><span className="absolute right-0 top-1/2 -translate-y-1/2"><Explainer text={impact} label={`Explain ${p.label}`} /></span></div>;
+          return <div key={p.id} className="relative"><button type="button" aria-pressed={selected} onClick={() => togglePattern(id)} className={`h-full w-full rounded-lg border px-3 py-2.5 pr-11 text-left text-sm font-medium cursor-pointer ${selected ? 'border-primary bg-accent text-primary' : 'border-input bg-card hover:border-primary hover:text-primary'}`}>{p.label}{selected && <span className="ml-2 text-[11px] font-semibold">Draft selected</span>}</button><span className="absolute right-0 top-1/2 -translate-y-1/2"><Explainer text={impact} label={`Explain ${p.label}`} /></span></div>;
         })}
       </div>
 
