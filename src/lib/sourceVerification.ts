@@ -14,6 +14,7 @@ export interface SourceCheck {
 export interface SourceVerification {
   checks: SourceCheck[];
   observedInflationRate: number | null;
+  observedInflationPeriod: string | null;
 }
 
 interface ObservedRate { rate: number; period: string }
@@ -194,6 +195,7 @@ export async function verifySources(values: Assumptions): Promise<SourceVerifica
   const [muni, growth, dividend, tax] = await Promise.all([checkMunicipal(values), checkGrowth(values), checkDividend(values), checkTax(values)]);
   return {
     observedInflationRate: observed ? observed.rate / 100 : null,
+    observedInflationPeriod: observed?.period ?? null,
     checks: [
       inflationCheck,
       muni,
