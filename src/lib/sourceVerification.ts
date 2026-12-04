@@ -13,15 +13,13 @@ export interface SourceCheck {
 }
 export interface SourceVerification {
   checks: SourceCheck[];
-  observedPceRate: number | null;
+  observedInflationRate: number | null;
 }
 
 interface ObservedRate { rate: number; period: string }
 
-const FRED_PCE_URL = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=PCEPI';
-const FRED_CPI_URL = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL';
-const FRED_PCE_PROOF = 'https://fred.stlouisfed.org/series/PCEPI';
-const FRED_CPI_PROOF = 'https://fred.stlouisfed.org/series/CPIAUCSL';
+const OECD_CPI_URL = 'https://sdmx.oecd.org/public/rest/data/OECD.SDD.TPS,DSD_PRICES@DF_PRICES_ALL,1.0/USA.M.N.CPI.PA._T.N.GY?startPeriod=2025-01&endPeriod=2026-12';
+const OECD_CPI_PROOF = 'https://sdmx.oecd.org/public/rest/data/OECD.SDD.TPS,DSD_PRICES@DF_PRICES_ALL,1.0/USA.M.N.CPI.PA._T.N.GY?startPeriod=2025-01&endPeriod=2026-12';
 const FMS_URL = 'https://www.fmsbonds.com/market-yields/';
 const JPM_URL = 'https://am.jpmorgan.com/us/en/asset-management/institutional/about-us/media/press-releases/jp-morgan-releases-2026-long-term-capital-market-assumptions/';
 const JPM_DIVIDEND_URL = 'https://www.jpmorgan.com/insights/markets-and-economy/top-market-takeaways/tmt-october-twenty-four-twenty-five';
@@ -60,28 +58,36 @@ function htmlText(html: string): string {
   return new DOMParser().parseFromString(html, 'text/html').documentElement.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 }
 
-function latestYearlyRate(csv: string): ObservedRate {
-  const values = new Map<string, number>();
-  for (const line of csv.trim().split(/\r?\n/).slice(1)) {
-    const [date, raw] = line.split(',');
-    if (!raw || raw.trim() === '') continue;
+function latestCpiRate(csv: string): ObservedRate {
+  const lines = csv.trim().split(/\r?\n/);
+  const headers = lines.shift()?.split(',') ?? [];
+  const periodIndex = headers.indexOf('TIME_PERIOD');
+  const valueIndex = headers.indexOf('OBS_VALUE');
+  if (periodIndex < 0 || valueIndex < 0) throw new Error('OECD observation columns were not found');
+  const values: Array<ObservedRate> = [];
+  for (const line of lines) {
+    const columns = line.split(',');
+    const period = columns[periodIndex];
+    const raw = columns[valueIndex];
+    if (!/^\d{4}-\d{2}$/.test(period) || !raw) continue;
     const value = Number(raw);
-    if (/^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(value)) values.set(date, value);
+    if (Number.isFinite(value)) values.push({ rate: Number(value.toFixed(2)), period: `${period}-01` });
   }
-  const dates = [...values.keys()].sort().reverse();
-  for (const date of dates) {
-    const yearAgo = `${Number(date.slice(0, 4)) - 1}${date.slice(4)}`;
-    const previous = values.get(yearAgo);
-    if (previous !== undefined && previous > 0) {
-      const current = values.get(date)!;
-      return { rate: Number(((current / previous - 1) * 100).toFixed(2)), period: date };
-    }
-  }
-  throw new Error('No year-over-year observation was available');
+  const latest = values.sort((a, b) => b.period.localeCompare(a.period))[0];
+  if (!latest) throw new Error('No OECD CPI observation was available');
+  return latest;
 }
 
-async function fetchObserved(url: string): Promise<ObservedRate> {
-  return latestYearlyRate(await fetchPublicText(url));
+async function fetchObservedCpi(): Promise<ObservedRate> {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 12_000);
+  try {
+    const response = await fetch(OECD_CPI_URL, { headers: { Accept: 'application/vnd.sdmx.data+csv;version=2.0' }, signal: controller.signal });
+    if (!response.ok) throw new Error(`OECD returned HTTP ${response.status}`);
+    return latestCpiRate(await response.text());
+  } finally {
+    window.clearTimeout(timeout);
+  }
 }
 
 function unavailable(id: string, label: string, kind: SourceKind, detail: string, links: ProofLink[]): SourceCheck {
@@ -175,29 +181,21 @@ async function checkTax(values: Assumptions): Promise<SourceCheck> {
 }
 
 export async function verifySources(values: Assumptions): Promise<SourceVerification> {
-  const [pceResult, cpiResult] = await Promise.allSettled([fetchObserved(FRED_PCE_URL), fetchObserved(FRED_CPI_URL)]);
-  const pce = pceResult.status === 'fulfilled' ? pceResult.value : null;
-  const cpi = cpiResult.status === 'fulfilled' ? cpiResult.value : null;
-
-  const inflationCheck: SourceCheck = pce ? {
-    id: 'inflation', label: 'Observed PCE inflation used in model', kind: 'observed',
-    status: Math.abs(values.inflation * 100 - pce.rate) < 0.005 ? 'match' : 'different',
-    detail: `Latest retrieved PCE inflation: ${percent(pce.rate)} year over year for ${periodLabel(pce.period)}. The model uses ${pct(values.inflation)}. This is an observed reading, not a forecast.`,
-    links: [{ label: 'FRED PCEPI observations and source', url: FRED_PCE_PROOF }],
-  } : unavailable('inflation', 'Observed PCE inflation used in model', 'observed', 'Live FRED PCE retrieval failed. Packaged observation: 3.84% year over year for October 2026. No live match is claimed.', [{ label: 'FRED PCEPI observations and source', url: FRED_PCE_PROOF }]);
-
-  const cpiCheck: SourceCheck = cpi ? {
-    id: 'cpiObserved', label: 'Observed CPI inflation (comparison only)', kind: 'observed', status: 'reference',
-    detail: `Latest retrieved CPI inflation: ${percent(cpi.rate)} year over year for ${periodLabel(cpi.period)}. CPI is shown for comparison; the model uses PCE.`,
-    links: [{ label: 'FRED CPIAUCSL observations and source', url: FRED_CPI_PROOF }],
-  } : unavailable('cpiObserved', 'Observed CPI inflation (comparison only)', 'observed', 'Live FRED CPI retrieval failed. Packaged comparison: 3.72% year over year for September 2026. No live match is claimed.', [{ label: 'FRED CPIAUCSL observations and source', url: FRED_CPI_PROOF }]);
+  const inflationResult = await Promise.allSettled([fetchObservedCpi()]);
+  const observed = inflationResult[0].status === 'fulfilled' ? inflationResult[0].value : null;
+  const proof = [{ label: 'OECD CPI observations and API proof', url: OECD_CPI_PROOF }];
+  const inflationCheck: SourceCheck = observed ? {
+    id: 'inflation', label: 'Observed CPI inflation used in model', kind: 'observed',
+    status: Math.abs(values.inflation * 100 - observed.rate) < 0.005 ? 'match' : 'different',
+    detail: `Latest retrieved OECD CPI inflation: ${percent(observed.rate)} year over year for ${periodLabel(observed.period)}. The model uses ${pct(values.inflation)}. This is an observed reading, not a forecast.`,
+    links: proof,
+  } : unavailable('inflation', 'Observed CPI inflation used in model', 'observed', 'Live OECD CPI retrieval failed. Packaged observation: 3.74% year over year for September 2026. No live match is claimed.', proof);
 
   const [muni, growth, dividend, tax] = await Promise.all([checkMunicipal(values), checkGrowth(values), checkDividend(values), checkTax(values)]);
   return {
-    observedPceRate: pce ? pce.rate / 100 : null,
+    observedInflationRate: observed ? observed.rate / 100 : null,
     checks: [
       inflationCheck,
-      cpiCheck,
       muni,
       growth[0],
       choice('ppliDraw', 'Policy yearly withdrawal rate', values.ppliDraw),

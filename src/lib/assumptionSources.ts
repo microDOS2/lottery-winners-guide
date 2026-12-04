@@ -7,7 +7,7 @@ export function formatCalculationCheck(iso: string): string {
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' }).format(new Date(iso));
 }
 
-/** Packaged starting set. Live verification refreshes observed PCE; it never claims forecasts are observed returns. */
+/** Packaged starting set. Live verification refreshes observed CPI; it never claims forecasts are observed returns. */
 export const REVIEWED_ASSUMPTIONS: Assumptions = {
   muniYield: 0.04,
   ppliGrowth: 0.067,
@@ -16,7 +16,7 @@ export const REVIEWED_ASSUMPTIONS: Assumptions = {
   eqDraw: 0.035,
   divYield: 0.017,
   ltcgRate: 0.238,
-  inflation: 0.0384,
+  inflation: 0.0374,
 };
 
 export interface AssumptionSource {
@@ -34,12 +34,11 @@ const JPM_DETAIL_URL = 'https://www.jpmorgan.com/insights/markets-and-economy/to
 
 export const ASSUMPTION_SOURCES: AssumptionSource[] = [
   {
-    key: 'inflation', label: 'Observed PCE inflation used in model', editable: false, kind: 'observed',
-    basis: 'Uses the latest reported year-over-year PCE inflation reading, not a Federal Reserve target or an editable forecast. Packaged observation: 3.84% for October 2026. Verify current numbers checks for a newer reading; Update & verify applies it to the model.',
-    asOf: 'Packaged observations: PCE October 2026; CPI September 2026; retrieved December 3, 2026',
+    key: 'inflation', label: 'Observed CPI inflation used in model', editable: false, kind: 'observed',
+    basis: 'Uses the latest reported year-over-year CPI inflation reading from the OECD, not a Federal Reserve target or an editable forecast. Packaged observation: 3.74% for September 2026. Verify current numbers checks for a newer reading; Update & verify applies it to the model.',
+    asOf: 'Packaged observation: CPI September 2026; retrieved December 4, 2026',
     links: [
-      { label: 'FRED PCEPI observations', url: 'https://fred.stlouisfed.org/series/PCEPI' },
-      { label: 'FRED CPIAUCSL observations', url: 'https://fred.stlouisfed.org/series/CPIAUCSL' },
+      { label: 'OECD CPI observations and API proof', url: 'https://sdmx.oecd.org/public/rest/data/OECD.SDD.TPS,DSD_PRICES@DF_PRICES_ALL,1.0/USA.M.N.CPI.PA._T.N.GY?startPeriod=2025-01&endPeriod=2026-12' },
     ],
   },
   {

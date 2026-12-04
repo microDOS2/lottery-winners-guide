@@ -97,7 +97,7 @@ export default function AssumptionsPanel({ inputs, asm, setAsm, lastCalculationC
     setActionError(null);
     try {
       const sourceReport = await verifySources(update ? REVIEWED_ASSUMPTIONS : asm);
-      const next = update ? { ...REVIEWED_ASSUMPTIONS, inflation: sourceReport.observedPceRate ?? REVIEWED_ASSUMPTIONS.inflation } : asm;
+      const next = update ? { ...REVIEWED_ASSUMPTIONS, inflation: sourceReport.observedInflationRate ?? REVIEWED_ASSUMPTIONS.inflation } : asm;
       const changes = update ? changesBetween(asm, next) : [];
       if (update) setAsm(next);
       setReport({ checks: verify(next, inputs), sourceChecks: sourceReport.checks, changes, updated: update });
@@ -140,7 +140,7 @@ export default function AssumptionsPanel({ inputs, asm, setAsm, lastCalculationC
       <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground" data-testid="panel-last-calculation-check">
         Last calculation check: {lastCalculationCheck ? <time dateTime={lastCalculationCheck}>{formatCalculationCheck(lastCalculationCheck)}</time> : 'Not run yet'}
       </p>
-      <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">Both buttons check calculations and public sources. Update also applies the reviewed rates and latest observed PCE. Public source URLs are retrieved through the AllOrigins read-only relay because browsers block direct cross-site reads; your planner inputs are never sent.</p>
+      <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">Both buttons check calculations and public sources. Update also applies the reviewed rates and latest observed CPI. Public source URLs are retrieved through the AllOrigins read-only relay because browsers block direct cross-site reads; your planner inputs are never sent.</p>
       {rateError && <p role="alert" data-testid="rate-error" className="mt-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">{rateError}</p>}
       {actionError && <p role="alert" data-testid="source-action-error" className="mt-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">{actionError}</p>}
 
