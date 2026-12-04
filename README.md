@@ -66,7 +66,7 @@ The Vite config uses `base: './'`, so the build works from any subpath (project 
 
 ## Data & privacy
 
-Everything runs in your browser. Scenarios save to `localStorage` (this browser only — clearing site data erases them). The "Copy shareable link" button encodes your inputs into the URL hash so a setup can be shared with a friend; nothing is sent anywhere.
+Everything runs in your browser. Scenarios save to `localStorage` (this browser only — clearing site data erases them). The "Copy shareable link" button encodes your inputs into the URL hash so a setup can be shared with a friend. Verification retrieves only public source URLs through OECD and the disclosed AllOrigins relay; planner inputs are never sent with those requests.
 
 ## Tech
 
