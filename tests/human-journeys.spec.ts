@@ -173,6 +173,52 @@ test('deliberate zero spending survives navigation and application', async ({ pa
   await expect(page.getByRole('button', { name: 'Use this starting plan' })).toBeVisible();
 });
 
+test('one-time event shows visible confirmation and replaces regular withdrawal without double counting', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await page.setViewportSize({ width: 1222, height: 568 });
+  await page.getByLabel('Event year', { exact: true }).selectOption('5');
+  await page.getByRole('spinbutton', { name: 'Event amount', exact: true }).fill('1000000');
+  await page.getByLabel('Event label', { exact: true }).selectOption('Home purchase');
+  await page.getByRole('button', { name: 'Add event', exact: true }).click();
+
+  const confirmation = page.getByTestId('event-confirmation');
+  await expect(confirmation).toBeVisible();
+  await expect(confirmation).toContainText('$1,000,000 scheduled withdrawal, replacing the regular $500,000 amount');
+  const visible = await confirmation.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return rect.top < window.innerHeight && rect.bottom > 0;
+  });
+  expect(visible).toBe(true);
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).drawOverrides[5]).toBe(1000000);
+  const cashCell = page.getByTestId('reports-table').locator('tbody tr').nth(4).locator('td').nth(2);
+  await expect(cashCell).toHaveText('$1,000,000');
+
+  await page.getByRole('button', { name: 'Add event', exact: true }).click();
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).drawOverrides[5]).toBe(1000000);
+  await page.getByRole('button', { name: 'Review year 5 in the schedule' }).click();
+  await expect(page.getByLabel('Withdrawal year 5', { exact: true })).toBeFocused();
+});
+
+test('one-time event add mode shows the amount equation and stays idempotent', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await page.getByLabel('Event year', { exact: true }).selectOption('5');
+  await page.getByRole('spinbutton', { name: 'Event amount', exact: true }).fill('1000000');
+  await page.getByLabel('Event label', { exact: true }).selectOption('Gift');
+  await page.getByLabel('One-time event handling').selectOption('add');
+  await page.getByRole('button', { name: 'Add event', exact: true }).click();
+
+  await expect(page.getByTestId('event-confirmation')).toContainText('$500,000 regular withdrawal + $1,000,000 event = $1,500,000 scheduled withdrawal');
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).drawOverrides[5]).toBe(1500000);
+  const cashCell = page.getByTestId('reports-table').locator('tbody tr').nth(4).locator('td').nth(2);
+  await expect(cashCell).toHaveText('$1,500,000');
+  await page.getByRole('button', { name: 'Add event', exact: true }).click();
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).drawOverrides[5]).toBe(1500000);
+});
+
 test('Unicode event labels survive a share-link round trip', async ({ page }) => {
   await fresh(page);
   await sample(page);
