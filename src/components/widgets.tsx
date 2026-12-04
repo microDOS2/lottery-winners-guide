@@ -35,7 +35,7 @@ export function Stat({
         <div className="font-mono text-[12.5px] uppercase tracking-wider text-muted-foreground">{label}</div>
         {tip && <Explainer text={tip} more={more} />}
       </div>
-      <div className={`font-num mt-1 text-xl md:text-2xl font-semibold ${toneCls}`}>{value}</div>
+      <div className={`font-num mt-1.5 text-xl md:text-2xl font-semibold ${toneCls}`}>{value}</div>
       {sub && <div className="mt-1 text-sm text-muted-foreground leading-snug">{sub}</div>}
     </div>
   );
