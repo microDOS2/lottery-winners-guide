@@ -72,6 +72,9 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
   const [eventYear, setEventYear] = useState(0);
   const [eventAmount, setEventAmount] = useState(0);
   const [eventLabel, setEventLabel] = useState('');
+  const [eventMode, setEventMode] = useState<'replace' | 'add'>('replace');
+  const [eventConfirmation, setEventConfirmation] = useState<string | null>(null);
+  const [lastEventYear, setLastEventYear] = useState<number | null>(null);
   const [customEvent, setCustomEvent] = useState('');
   const [goalType, setGoalType] = useState<GoalType | null>(null);
   const [legacyAmount, setLegacyAmount] = useState(0);
@@ -112,6 +115,7 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
   }, [patterns]);
 
   const commit = (next: Snapshot, editKey?: string) => {
+    setEventConfirmation(null);
     const clean: Snapshot = {
       overrides: { ...next.overrides }, flatDraw: next.flatDraw, events: { ...next.events },
     };
@@ -229,10 +233,24 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
     if (eventAmount <= 0) { setNotice('Enter an amount greater than $0 for this event.'); return; }
     const label = eventLabel === 'Other event' ? customEvent.trim() : eventLabel;
     if (!label) { setNotice('Select an event type or enter a custom label so the withdrawal is understandable.'); return; }
-    const overrides = { ...inputs.drawOverrides, [eventYear]: Math.max(0, Math.round(eventAmount)) };
+    const regularInputs = { ...inputs, drawOverrides: Object.fromEntries(Object.entries(inputs.drawOverrides).filter(([year]) => Number(year) !== eventYear)) };
+    const regularAmount = Math.round(drawForYear(regularInputs, asm, eventYear));
+    const total = Math.round(regularAmount * (eventMode === 'add' ? 1 : 0) + eventAmount);
+    const previousAmount = inputs.drawOverrides[eventYear];
+    const overrides = { ...inputs.drawOverrides, [eventYear]: total };
     const events = { ...(inputs.drawEvents ?? {}), [eventYear]: label };
     commit({ overrides, flatDraw: inputs.flatDraw, events });
-    setNotice(`${label} added in year ${eventYear}: ${fmt(eventAmount)}.`);
+    setLastEventYear(eventYear);
+    const replacementNote = previousAmount !== undefined ? ` Previous custom amount replaced: ${fmt(previousAmount)}.` : '';
+    setEventConfirmation(eventMode === 'add'
+      ? `${label} in year ${eventYear}: ${fmt(regularAmount)} regular withdrawal + ${fmt(eventAmount)} event = ${fmt(total)} scheduled withdrawal.${replacementNote}`
+      : `${label} in year ${eventYear}: ${fmt(total)} scheduled withdrawal, replacing the regular ${fmt(regularAmount)} amount.${replacementNote}`);
+  };
+  const reviewLastEvent = () => {
+    if (!lastEventYear) return;
+    const row = document.querySelector<HTMLElement>(`[data-withdrawal-year="${lastEventYear}"]`);
+    row?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    row?.querySelector<HTMLElement>('input')?.focus({ preventScroll: true });
   };
 
   const goalPreview = useMemo(() => {
@@ -382,9 +400,11 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
           <label className="text-[13px] font-medium">Year<select aria-label="Event year" value={eventYear} onChange={(e) => setEventYear(+e.target.value)} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm font-normal"><option value={0}>Not selected</option>{Array.from({ length: HORIZON }, (_, i) => i + 1).map((y) => <option key={y} value={y}>Year {y}</option>)}</select></label>
           <AmountControl label="Event amount" value={eventAmount} onChange={setEventAmount} totalMoney={result.core} mode={controlMode} purpose="event" chips={[{ label: '$500K', value: 500000 }, { label: '$2.5M', value: 2500000 }, { label: '$10M', value: 10000000 }, { label: '$100M', value: 100000000 }]} />
           <label className="text-[13px] font-medium">Event<select aria-label="Event label" value={eventLabel} onChange={(e) => setEventLabel(e.target.value)} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm font-normal"><option value="">Not selected</option>{EVENT_PRESETS.map((label) => <option key={label}>{label}</option>)}</select></label>
+          <label className="text-[13px] font-medium sm:col-span-2">How the event affects the regular withdrawal<select aria-label="One-time event handling" value={eventMode} onChange={(e) => setEventMode(e.target.value as 'replace' | 'add')} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm font-normal"><option value="replace">Replace the regular amount for that year</option><option value="add">Add the event to the regular amount</option></select><span className="mt-1 block text-[12px] font-normal text-muted-foreground">Replace prevents the regular amount from being counted twice. Add shows the regular amount + event amount explicitly.</span></label>
           {eventLabel === 'Other event' ? <label className="text-[13px] font-medium">Custom label<input aria-label="Custom event label" value={customEvent} onChange={(e) => setCustomEvent(e.target.value)} placeholder="e.g. Vineyard" className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm font-normal" /></label> : <div className="flex items-end"><button type="button" onClick={addEvent} className="w-full rounded-md border border-primary bg-primary/10 px-4 py-2 text-sm font-medium text-primary cursor-pointer">Add event</button></div>}
           {eventLabel === 'Other event' && <div className="flex items-end sm:col-span-2 lg:col-span-4"><button type="button" onClick={addEvent} className="rounded-md border border-primary bg-primary/10 px-4 py-2 text-sm font-medium text-primary cursor-pointer">Add event</button></div>}
         </div>
+        {eventConfirmation && <div className="mt-3 rounded-md border border-primary/40 bg-accent px-3 py-2 text-sm text-accent-foreground" role="status" data-testid="event-confirmation"><p>{eventConfirmation}</p><button type="button" onClick={reviewLastEvent} className="mt-2 rounded-md border border-primary px-3 py-1.5 text-[12px] font-medium text-primary cursor-pointer">Review year {lastEventYear} in the schedule</button></div>}
       </div>
 
       <div className="mt-4 rounded-md border border-input p-4">
@@ -434,7 +454,7 @@ export default function DrawSchedule({ inputs, setInputs, result, asm, controlMo
               const event = inputs.drawEvents?.[y] ?? '';
               const difference = d.requested - d.capacity;
               return (
-                <tr key={y} onClick={(e) => selectYear(y, e.shiftKey)} className={`cursor-pointer border-t border-border/60 ${y >= lo && y <= hi ? 'bg-accent/50' : ''}`}>
+                <tr key={y} data-withdrawal-year={y} onClick={(e) => selectYear(y, e.shiftKey)} className={`cursor-pointer border-t border-border/60 ${y >= lo && y <= hi ? 'bg-accent/50' : ''}`}>
                   <td className="px-3 py-2 font-num">Y{y}</td>
                   <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}><input aria-label={`Withdrawal year ${y}`} type="number" min={0} step={10000} value={override ?? ''} placeholder={String(currentDesired(y))} onChange={(e) => setYear(y, e.target.value === '' ? null : Math.max(0, +e.target.value))} className={`w-32 rounded-md border px-2 py-1 font-num ${difference > 0 ? 'border-destructive/60 bg-destructive/5 text-destructive' : 'border-input bg-card'}`} /></td>
                   <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}><div className="flex gap-1"><button type="button" onClick={() => setYear(y, 0)} className="rounded border border-input px-2 py-1 text-[11px] cursor-pointer" title={`Set year ${y} to zero`}>0</button><button type="button" onClick={() => setYear(y, currentDesired(y) * 2)} className="rounded border border-input px-2 py-1 text-[11px] cursor-pointer" title={`Double year ${y}`}>2×</button><button type="button" onClick={() => setYear(y, Math.round(d.capacity))} className="rounded border border-input px-2 py-1 text-[11px] cursor-pointer" title={`Cap year ${y} at estimated yearly cash`}>Cap</button></div></td>
