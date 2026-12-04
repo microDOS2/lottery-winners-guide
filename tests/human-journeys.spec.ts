@@ -2,20 +2,17 @@ import { test, expect, type Page } from '@playwright/test';
 import type { Assumptions, Inputs } from '../src/lib/calc';
 import type { ScenarioSlot } from '../src/sections/CalculatorView';
 
-function observationCsv(series: 'PCEPI' | 'CPIAUCSL', latestMonth: number, rate: number): string {
-  const rows = [`observation_date,${series}`];
-  for (let year = 2025; year <= 2026; year++) {
-    for (let month = 1; month <= 12; month++) {
-      const date = `${year}-${String(month).padStart(2, '0')}-01`;
-      const value = year === 2026 && month === latestMonth ? 100 + rate : 100;
-      const missing = year === 2026 && month > latestMonth;
-      rows.push(`${date},${missing ? '' : value}`);
-    }
-  }
-  return rows.join('\n');
-}
-
 async function mockSources(page: Page, options: { fail?: string[] } = {}) {
+  await page.route('https://sdmx.oecd.org/**/*', async (route) => {
+    const target = route.request().url();
+    if (options.fail?.some((part) => target.includes(part))) {
+      await route.fulfill({ status: 503, body: 'OECD unavailable' });
+      return;
+    }
+    const header = 'STRUCTURE,STRUCTURE_ID,ACTION,REF_AREA,FREQ,METHODOLOGY,MEASURE,UNIT_MEASURE,EXPENDITURE,ADJUSTMENT,TRANSFORMATION,TIME_PERIOD,OBS_VALUE,OBS_STATUS,UNIT_MULT,BASE_PER,DURABILITY,DECIMALS';
+    const row = 'DATAFLOW,OECD.SDD.TPS:DSD_PRICES@DF_PRICES_ALL(1.0),I,USA,M,N,CPI,PA,_T,N,GY,2026-09,3.737685,A,,,,2';
+    await route.fulfill({ status: 200, contentType: 'text/csv', body: `${header}\n${row}` });
+  });
   await page.route('https://api.allorigins.win/*', async (route) => {
     const target = new URL(route.request().url()).searchParams.get('url') ?? '';
     if (options.fail?.some((part) => target.includes(part))) {
@@ -23,9 +20,7 @@ async function mockSources(page: Page, options: { fail?: string[] } = {}) {
       return;
     }
     let body = '';
-    if (target.includes('PCEPI')) body = observationCsv('PCEPI', 10, 3.84459);
-    else if (target.includes('CPIAUCSL')) body = observationCsv('CPIAUCSL', 9, 3.71725);
-    else if (target.includes('fmsbonds')) body = '<html><body>as of 12/03/2026 AAA RATED MUNI BONDS national 10 year 3.45 3.40 national 20 year 4.45 4.40 national 30 year 4.90 4.85</body></html>';
+    if (target.includes('fmsbonds')) body = '<html><body>as of 12/03/2026 AAA RATED MUNI BONDS national 10 year 3.45 3.40 national 20 year 4.45 4.40 national 30 year 4.90 4.85</body></html>';
     else if (target.includes('tmt-october')) body = '<html><body>providing an annualized 1.7% contribution to returns</body></html>';
     else if (target.includes('jpmorgan')) body = '<html><body>U.S. large cap equities are expected to return 6.7%</body></html>';
     else if (target.includes('net-investment-income-tax')) body = '<html><body>individual taxpayers are liable for a 3.8 percent Net Investment Income Tax</body></html>';
@@ -36,8 +31,8 @@ async function mockSources(page: Page, options: { fail?: string[] } = {}) {
 
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 
-async function fresh(page: Page) {
-  await mockSources(page);
+async function fresh(page: Page, options: { fail?: string[] } = {}) {
+  await mockSources(page, options);
   await page.goto('./');
   await page.evaluate(() => {
     localStorage.clear();
@@ -538,10 +533,10 @@ test('verification buttons pass all checks and restore reviewed assumptions', as
   await expect(page.getByTestId('assumption-verification-report')).toContainText('6/6 arithmetic checks passed after update');
   await expect(page.getByTestId('assumption-verification-report')).toContainText('Municipal bond yield: 5.00% → 4.00%');
   const assumptions = await stored<Assumptions>(page, 'lotteryStack.assumptions');
-  expect(assumptions.inflation).toBe(0.0384);
+  expect(assumptions.inflation).toBe(0.0374);
   expect(assumptions.muniYield).toBe(0.04);
-  await expect(page.getByTestId('external-source-report')).toContainText('Latest retrieved PCE inflation: 3.84%');
-  await expect(page.getByTestId('external-source-report').getByRole('link', { name: 'Proof: FRED PCEPI observations and source' })).toHaveAttribute('href', 'https://fred.stlouisfed.org/series/PCEPI');
+  await expect(page.getByTestId('external-source-report')).toContainText('Latest retrieved OECD CPI inflation: 3.74%');
+  await expect(page.getByTestId('external-source-report').getByRole('link', { name: 'Proof: OECD CPI observations and API proof' })).toHaveAttribute('href', 'https://sdmx.oecd.org/public/rest/data/OECD.SDD.TPS,DSD_PRICES@DF_PRICES_ALL,1.0/USA.M.N.CPI.PA._T.N.GY?startPeriod=2025-01&endPeriod=2026-12');
 });
 
 test('verification buttons share a persistent calculation-check timestamp without changing the review date', async ({ page }) => {
@@ -590,9 +585,9 @@ test('observed inflation is read-only, source-checked, and updated with proof li
   await sample(page);
   await fineTune(page);
 
-  const inflationInput = page.getByLabel('Observed PCE inflation used in model percentage');
+  const inflationInput = page.getByLabel('Observed CPI inflation used in model percentage');
   await expect(inflationInput).toBeDisabled();
-  await expect(inflationInput).toHaveValue('3.84');
+  await expect(inflationInput).toHaveValue('3.74');
   await expect(page.getByText(/planning buffer|longer-run PCE inflation target/)).toHaveCount(0);
 
   await page.evaluate(() => {
@@ -604,13 +599,12 @@ test('observed inflation is read-only, source-checked, and updated with proof li
   await fineTune(page);
   await page.getByRole('button', { name: 'Verify current numbers' }).click();
   await expect(page.getByTestId('source-check-inflation')).toContainText('Different from source');
-  await expect(page.getByTestId('source-check-inflation')).toContainText('Latest retrieved PCE inflation: 3.84% year over year for October 2026');
-  await expect(page.getByTestId('source-check-cpiObserved')).toContainText('3.72% year over year for September 2026');
+  await expect(page.getByTestId('source-check-inflation')).toContainText('Latest retrieved OECD CPI inflation: 3.74% year over year for September 2026');
 
   await page.getByRole('button', { name: 'Update & verify' }).click();
-  await expect(inflationInput).toHaveValue('3.84');
-  expect((await stored<Assumptions>(page, 'lotteryStack.assumptions')).inflation).toBe(0.0384);
-  await expect(page.getByTestId('assumption-verification-report')).toContainText('Observed PCE inflation used in model: 3.00% → 3.84%');
+  await expect(inflationInput).toHaveValue('3.74');
+  expect((await stored<Assumptions>(page, 'lotteryStack.assumptions')).inflation).toBe(0.0374);
+  await expect(page.getByTestId('assumption-verification-report')).toContainText('Observed CPI inflation used in model: 3.00% → 3.74%');
   await expect(page.getByTestId('source-check-inflation')).toContainText('Source matches');
   await expect(page.getByTestId('source-check-muniYield')).toContainText('10-year 3.45%');
   await expect(page.getByTestId('source-check-muniYield')).toContainText('30-year 4.90%');
@@ -622,8 +616,7 @@ test('observed inflation is read-only, source-checked, and updated with proof li
 });
 
 test('source failures are visible and never reported as live matches', async ({ page }) => {
-  await fresh(page);
-  await mockSources(page, { fail: ['PCEPI', 'fmsbonds'] });
+  await fresh(page, { fail: ['DSD_PRICES', 'fmsbonds'] });
   await sample(page);
   await fineTune(page);
   await page.getByRole('button', { name: 'Verify current numbers' }).click();
@@ -632,8 +625,7 @@ test('source failures are visible and never reported as live matches', async ({ 
   await expect(page.getByTestId('source-check-inflation')).toContainText('Live source unavailable');
   await expect(page.getByTestId('source-check-inflation')).toContainText('No live match is claimed');
   await expect(page.getByTestId('source-check-muniYield')).toContainText('Live source unavailable');
-  await expect(page.getByTestId('source-check-cpiObserved')).toContainText('3.72%');
-  await expect(page.getByTestId('source-check-inflation').getByRole('link', { name: 'Proof: FRED PCEPI observations and source' })).toBeVisible();
+  await expect(page.getByTestId('source-check-inflation').getByRole('link', { name: 'Proof: OECD CPI observations and API proof' })).toBeVisible();
 });
 
 test('flat base and one big year compose without losing existing named events', async ({ page }) => {
