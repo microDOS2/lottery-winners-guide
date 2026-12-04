@@ -674,6 +674,49 @@ test('source failures are visible and never reported as live matches', async ({ 
   await expect(page.getByTestId('source-check-inflation').getByRole('link', { name: 'Proof: OECD CPI observations and API proof' })).toBeVisible();
 });
 
+test('inflation-linked active schedule exposes saved override without applying draft patterns', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await page.getByRole('button', { name: 'Off — flat withdrawal', exact: true }).click();
+
+  await page.getByLabel('Event year', { exact: true }).selectOption('5');
+  await page.getByRole('spinbutton', { name: 'Event amount', exact: true }).fill('100000000');
+  await page.getByLabel('Event label', { exact: true }).selectOption('Home purchase');
+  await page.getByRole('button', { name: 'Add event', exact: true }).click();
+
+  const scheduled = async () => page.locator('[data-withdrawal-year]').evaluateAll((rows) => rows.slice(0, 7).map((row) => ({
+    year: row.getAttribute('data-withdrawal-year'),
+    amount: row.querySelector('input')?.placeholder,
+  })));
+  const before = await scheduled();
+  await page.getByRole('button', { name: 'Same amount every year', exact: true }).click();
+  await page.getByRole('button', { name: 'One big year (year 5)', exact: true }).click();
+  await page.waitForTimeout(200);
+  const after = await scheduled();
+
+  expect(after).toEqual(before);
+  await expect(page.getByTestId('active-schedule-summary')).toContainText('Active schedule: Inflation-linked at 3.74%');
+  await expect(page.getByTestId('active-schedule-overrides')).toContainText('Saved custom amounts: Y5 $100.00M');
+  await expect(page.getByTestId('active-schedule-events')).toContainText('Saved event labels: Y5 Home purchase');
+  await expect(page.getByText('Draft selected', { exact: true })).toHaveCount(2);
+  const inputs = await stored<Inputs>(page, 'lotteryStack.inputs');
+  expect(inputs.flatDraw).toBe(false);
+  expect(inputs.drawOverrides[5]).toBe(100000000);
+  expect(inputs.drawOverrides[6]).toBeUndefined();
+});
+
+test('flat active schedule reports no custom amounts before a draft is applied', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+  await expect(page.getByTestId('active-schedule-summary')).toContainText('Active schedule: Flat dollar withdrawals');
+  await expect(page.getByTestId('active-schedule-overrides')).toContainText('Saved custom amounts: None');
+  await page.getByRole('button', { name: 'Same amount every year', exact: true }).click();
+  await expect(page.getByTestId('active-schedule-summary')).toContainText('Active schedule: Flat dollar withdrawals');
+  await expect(page.getByText('Draft selected', { exact: true })).toHaveCount(1);
+});
+
 test('all withdrawal-pattern buttons expose impact tooltips without changing selection', async ({ page, browser }) => {
   await fresh(page);
   await sample(page);
