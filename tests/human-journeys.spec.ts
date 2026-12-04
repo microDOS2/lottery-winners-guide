@@ -2,9 +2,42 @@ import { test, expect, type Page } from '@playwright/test';
 import type { Assumptions, Inputs } from '../src/lib/calc';
 import type { ScenarioSlot } from '../src/sections/CalculatorView';
 
+function observationCsv(series: 'PCEPI' | 'CPIAUCSL', latestMonth: number, rate: number): string {
+  const rows = [`observation_date,${series}`];
+  for (let year = 2025; year <= 2026; year++) {
+    for (let month = 1; month <= 12; month++) {
+      const date = `${year}-${String(month).padStart(2, '0')}-01`;
+      const value = year === 2026 && month === latestMonth ? 100 + rate : 100;
+      const missing = year === 2026 && month > latestMonth;
+      rows.push(`${date},${missing ? '' : value}`);
+    }
+  }
+  return rows.join('\n');
+}
+
+async function mockSources(page: Page, options: { fail?: string[] } = {}) {
+  await page.route('https://api.allorigins.win/*', async (route) => {
+    const target = new URL(route.request().url()).searchParams.get('url') ?? '';
+    if (options.fail?.some((part) => target.includes(part))) {
+      await route.fulfill({ status: 503, body: 'Source unavailable' });
+      return;
+    }
+    let body = '';
+    if (target.includes('PCEPI')) body = observationCsv('PCEPI', 10, 3.84459);
+    else if (target.includes('CPIAUCSL')) body = observationCsv('CPIAUCSL', 9, 3.71725);
+    else if (target.includes('fmsbonds')) body = '<html><body>as of 12/03/2026 AAA RATED MUNI BONDS national 10 year 3.45 3.40 national 20 year 4.45 4.40 national 30 year 4.90 4.85</body></html>';
+    else if (target.includes('tmt-october')) body = '<html><body>providing an annualized 1.7% contribution to returns</body></html>';
+    else if (target.includes('jpmorgan')) body = '<html><body>U.S. large cap equities are expected to return 6.7%</body></html>';
+    else if (target.includes('net-investment-income-tax')) body = '<html><body>individual taxpayers are liable for a 3.8 percent Net Investment Income Tax</body></html>';
+    else if (target.includes('taxtopics')) body = '<html><body>However, a capital gains rate of 20% applies</body></html>';
+    await route.fulfill({ status: 200, contentType: target.includes('fredgraph.csv') ? 'text/csv' : 'text/html', body });
+  });
+}
+
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 
 async function fresh(page: Page) {
+  await mockSources(page);
   await page.goto('./');
   await page.evaluate(() => {
     localStorage.clear();
@@ -20,6 +53,18 @@ async function sample(page: Page, amount = '100000000') {
 
 async function stored<T = unknown>(page: Page, key: string): Promise<T> {
   return page.evaluate((name) => JSON.parse(localStorage.getItem(name) || 'null'), key);
+}
+
+async function modelInflation(page: Page): Promise<number> {
+  return (await stored<Assumptions>(page, 'lotteryStack.assumptions')).inflation;
+}
+
+function inflated(amount: number, inflation: number, steps: number): number {
+  return Math.round(amount * Math.pow(1 + inflation, steps));
+}
+
+async function bigYearAmount(page: Page, steps = 3): Promise<number> {
+  return inflated(2_000_000, await modelInflation(page), steps);
 }
 
 async function fineTune(page: Page) {
@@ -480,19 +525,23 @@ test('verification buttons pass all checks and restore reviewed assumptions', as
   await fineTune(page);
   await page.setViewportSize({ width: 1222, height: 568 });
   await page.getByRole('button', { name: 'Verify current numbers' }).click();
-  await expect(page.getByTestId('assumption-verification-report')).toContainText('6/6 checks passed for your current numbers');
+  await expect(page.getByTestId('assumption-verification-report')).toContainText('6/6 arithmetic checks passed for your current numbers');
   const reportVisible = await page.getByTestId('assumption-verification-report').evaluate((element) => {
     const rect = element.getBoundingClientRect();
     return rect.top < window.innerHeight && rect.bottom > 0;
   });
   expect(reportVisible).toBe(true);
-  await page.getByLabel('Inflation percentage').fill('3');
+  await page.getByLabel('Municipal bond yield percentage').fill('5');
   await page.getByRole('button', { name: 'Verify current numbers' }).click();
-  await expect(page.getByTestId('assumption-verification-report')).toContainText('6/6 checks passed for your current numbers');
+  await expect(page.getByTestId('assumption-verification-report')).toContainText('6/6 arithmetic checks passed for your current numbers');
   await page.getByRole('button', { name: 'Update & verify' }).click();
-  await expect(page.getByTestId('assumption-verification-report')).toContainText('6/6 checks passed after update');
-  await expect(page.getByTestId('assumption-verification-report')).toContainText('Inflation: 3.00% → 2.50%');
-  expect((await stored<Assumptions>(page, 'lotteryStack.assumptions')).inflation).toBe(0.025);
+  await expect(page.getByTestId('assumption-verification-report')).toContainText('6/6 arithmetic checks passed after update');
+  await expect(page.getByTestId('assumption-verification-report')).toContainText('Municipal bond yield: 5.00% → 4.00%');
+  const assumptions = await stored<Assumptions>(page, 'lotteryStack.assumptions');
+  expect(assumptions.inflation).toBe(0.0384);
+  expect(assumptions.muniYield).toBe(0.04);
+  await expect(page.getByTestId('external-source-report')).toContainText('Latest retrieved PCE inflation: 3.84%');
+  await expect(page.getByTestId('external-source-report').getByRole('link', { name: 'Proof: FRED PCEPI observations and source' })).toHaveAttribute('href', 'https://fred.stlouisfed.org/series/PCEPI');
 });
 
 test('verification buttons share a persistent calculation-check timestamp without changing the review date', async ({ page }) => {
@@ -506,6 +555,7 @@ test('verification buttons share a persistent calculation-check timestamp withou
   await expect(footerTimestamp).toHaveText('Last calculation check: Not run yet');
 
   await page.getByRole('button', { name: 'Verify current numbers' }).click();
+  await expect(page.getByTestId('assumption-verification-report')).toBeVisible();
   const first = await page.evaluate(() => localStorage.getItem('lotteryStack.lastCalculationCheck'));
   expect(first).toBeTruthy();
   expect(Number.isFinite(Date.parse(first!))).toBe(true);
@@ -513,8 +563,8 @@ test('verification buttons share a persistent calculation-check timestamp withou
   await expect(footerTimestamp.locator('time')).toHaveAttribute('dateTime', first!);
   const firstVisibleTimestamp = await panelTimestamp.textContent();
   expect(firstVisibleTimestamp).toBe(await footerTimestamp.textContent());
-  await expect(page.getByText('Model assumptions reviewed: November 24, 2026')).toBeVisible();
-  await expect(page.getByText(/Rates reviewed: November 2026/)).toBeVisible();
+  await expect(page.getByText('Rate set reviewed: December 4, 2026')).toBeVisible();
+  await expect(page.getByText(/Rates reviewed: December 2026/)).toBeVisible();
 
   await page.reload();
   await fineTune(page);
@@ -524,6 +574,7 @@ test('verification buttons share a persistent calculation-check timestamp withou
 
   await page.waitForTimeout(1100);
   await page.getByRole('button', { name: 'Update & verify' }).click();
+  await expect(page.getByTestId('assumption-verification-report')).toContainText('after update');
   const second = await page.evaluate(() => localStorage.getItem('lotteryStack.lastCalculationCheck'));
   expect(second).toBeTruthy();
   expect(second).not.toBe(first);
@@ -531,7 +582,58 @@ test('verification buttons share a persistent calculation-check timestamp withou
   await expect(footerTimestamp.locator('time')).toHaveAttribute('dateTime', second!);
   expect(await panelTimestamp.textContent()).toBe(await footerTimestamp.textContent());
   expect(await panelTimestamp.textContent()).not.toBe(firstVisibleTimestamp);
-  await expect(page.getByText('Model assumptions reviewed: November 24, 2026')).toBeVisible();
+  await expect(page.getByText('Rate set reviewed: December 4, 2026')).toBeVisible();
+});
+
+test('observed inflation is read-only, source-checked, and updated with proof links', async ({ page }) => {
+  await fresh(page);
+  await sample(page);
+  await fineTune(page);
+
+  const inflationInput = page.getByLabel('Observed PCE inflation used in model percentage');
+  await expect(inflationInput).toBeDisabled();
+  await expect(inflationInput).toHaveValue('3.84');
+  await expect(page.getByText(/planning buffer|longer-run PCE inflation target/)).toHaveCount(0);
+
+  await page.evaluate(() => {
+    const assumptions = JSON.parse(localStorage.getItem('lotteryStack.assumptions') || '{}');
+    assumptions.inflation = 0.03;
+    localStorage.setItem('lotteryStack.assumptions', JSON.stringify(assumptions));
+  });
+  await page.reload();
+  await fineTune(page);
+  await page.getByRole('button', { name: 'Verify current numbers' }).click();
+  await expect(page.getByTestId('source-check-inflation')).toContainText('Different from source');
+  await expect(page.getByTestId('source-check-inflation')).toContainText('Latest retrieved PCE inflation: 3.84% year over year for October 2026');
+  await expect(page.getByTestId('source-check-cpiObserved')).toContainText('3.72% year over year for September 2026');
+
+  await page.getByRole('button', { name: 'Update & verify' }).click();
+  await expect(inflationInput).toHaveValue('3.84');
+  expect((await stored<Assumptions>(page, 'lotteryStack.assumptions')).inflation).toBe(0.0384);
+  await expect(page.getByTestId('assumption-verification-report')).toContainText('Observed PCE inflation used in model: 3.00% → 3.84%');
+  await expect(page.getByTestId('source-check-inflation')).toContainText('Source matches');
+  await expect(page.getByTestId('source-check-muniYield')).toContainText('10-year 3.45%');
+  await expect(page.getByTestId('source-check-muniYield')).toContainText('30-year 4.90%');
+  await expect(page.getByTestId('source-check-eqGrowth')).toContainText('forecast');
+  await expect(page.getByTestId('source-check-ppliDraw')).toContainText('Not externally verifiable');
+  await expect(page.getByTestId('source-check-ppliDraw')).toContainText('No external source exists for this planner choice');
+  await expect(page.getByTestId('source-check-ltcgRate').getByRole('link', { name: 'Proof: IRS Topic 409: 20% top net-capital-gain rate' })).toHaveAttribute('href', 'https://www.irs.gov/taxtopics/tc409');
+  await expect(page.getByTestId('source-check-muniYield').getByRole('link', { name: 'Proof: FMS Bonds AAA municipal market yields' })).toHaveAttribute('href', 'https://www.fmsbonds.com/market-yields/');
+});
+
+test('source failures are visible and never reported as live matches', async ({ page }) => {
+  await fresh(page);
+  await mockSources(page, { fail: ['PCEPI', 'fmsbonds'] });
+  await sample(page);
+  await fineTune(page);
+  await page.getByRole('button', { name: 'Verify current numbers' }).click();
+
+  await expect(page.getByTestId('assumption-verification-report')).toContainText('6/6 arithmetic checks passed');
+  await expect(page.getByTestId('source-check-inflation')).toContainText('Live source unavailable');
+  await expect(page.getByTestId('source-check-inflation')).toContainText('No live match is claimed');
+  await expect(page.getByTestId('source-check-muniYield')).toContainText('Live source unavailable');
+  await expect(page.getByTestId('source-check-cpiObserved')).toContainText('3.72%');
+  await expect(page.getByTestId('source-check-inflation').getByRole('link', { name: 'Proof: FRED PCEPI observations and source' })).toBeVisible();
 });
 
 test('flat base and one big year compose without losing existing named events', async ({ page }) => {
@@ -580,9 +682,10 @@ test('directional patterns require and honor a split year', async ({ page }) => 
   await page.getByRole('button', { name: 'Apply combined schedule' }).click();
   await page.waitForTimeout(100);
   const inputs = await stored<Inputs>(page, 'lotteryStack.inputs');
-  expect(inputs.drawOverrides[10]).toBe(Math.round(500000 * Math.pow(1.025, 8) * 1.5));
-  expect(inputs.drawOverrides[11]).toBe(Math.round(500000 * Math.pow(1.025, 9) * 1.5));
-  expect(inputs.drawOverrides[12]).toBe(Math.round(500000 * Math.pow(1.025, 10) * 1.5));
+  const inflation = await modelInflation(page);
+  expect(inputs.drawOverrides[10]).toBe(inflated(750000, inflation, 8));
+  expect(inputs.drawOverrides[11]).toBe(inflated(750000, inflation, 9));
+  expect(inputs.drawOverrides[12]).toBe(inflated(750000, inflation, 10));
 });
 
 test('deferral and big-year conflict resolves by moving the big year', async ({ page }) => {
@@ -597,7 +700,7 @@ test('deferral and big-year conflict resolves by moving the big year', async ({ 
   await page.waitForTimeout(100);
   const inputs = await stored<Inputs>(page, 'lotteryStack.inputs');
   for (let year = 1; year <= 5; year++) expect(inputs.drawOverrides[year]).toBe(0);
-  expect(inputs.drawOverrides[6]).toBe(Math.round(500000 * Math.pow(1.025, 4) * 4));
+  expect(inputs.drawOverrides[6]).toBe(await bigYearAmount(page, 4));
 });
 
 test('withdrawal composer and conflict controls fit a 320px viewport', async ({ page }) => {
@@ -628,10 +731,10 @@ test('same-year add choice shows estimated cash and never double-counts', async 
   await page.getByLabel('Same-year amount choice').selectOption('add');
   await page.getByRole('button', { name: 'Apply combined schedule' }).click();
   await page.waitForTimeout(100);
-  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).drawOverrides[5]).toBe(3153781);
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).drawOverrides[5]).toBe((await bigYearAmount(page)) + 1000000);
   await page.getByRole('button', { name: 'Apply combined schedule' }).click();
   await page.waitForTimeout(100);
-  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).drawOverrides[5]).toBe(3153781);
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).drawOverrides[5]).toBe((await bigYearAmount(page)) + 1000000);
   await expect(page.getByTestId('combined-pattern-ready')).toContainText('Estimated yearly cash');
 });
 
@@ -662,7 +765,7 @@ test('same-year replace choice uses the big-year amount', async ({ page }) => {
   await page.getByLabel('Same-year amount choice').selectOption('replace');
   await page.getByRole('button', { name: 'Apply combined schedule' }).click();
   await page.waitForTimeout(100);
-  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).drawOverrides[5]).toBe(2153781);
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).drawOverrides[5]).toBe(await bigYearAmount(page));
 });
 
 test('named combined pattern restores source rules and add resolution', async ({ page }) => {
@@ -688,7 +791,7 @@ test('named combined pattern restores source rules and add resolution', async ({
   await page.getByLabel('Saved withdrawal patterns').selectOption(pattern.id);
   await page.getByRole('button', { name: 'Apply pattern', exact: true }).click();
   await page.waitForTimeout(100);
-  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).drawOverrides[5]).toBe(3153781);
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).drawOverrides[5]).toBe((await bigYearAmount(page)) + 1000000);
 });
 
 
@@ -741,7 +844,7 @@ test('reset clears collision resolution but allows named-pattern reapplication',
   await page.getByLabel('Saved withdrawal patterns').selectOption(pattern.id);
   await page.getByRole('button', { name: 'Apply pattern', exact: true }).click();
   await page.waitForTimeout(100);
-  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).drawOverrides[5]).toBe(3153781);
+  expect((await stored<Inputs>(page, 'lotteryStack.inputs')).drawOverrides[5]).toBe((await bigYearAmount(page)) + 1000000);
 });
 
 
@@ -802,7 +905,7 @@ test('label-only event receives a warning and preserves its label', async ({ pag
   await page.getByRole('button', { name: 'Apply combined schedule' }).click();
   await page.waitForTimeout(100);
   const inputs = await stored<Inputs>(page, 'lotteryStack.inputs');
-  expect(inputs.drawOverrides[5]).toBe(2153781);
+  expect(inputs.drawOverrides[5]).toBe(await bigYearAmount(page));
   expect(inputs.drawEvents[5]).toBe('My special event');
 });
 
@@ -811,10 +914,10 @@ test('saved scenarios restore saved assumptions when opened', async ({ page }) =
   await sample(page);
   await fineTune(page);
   await page.locator('[data-tour="saveA"]').first().click();
-  await page.getByLabel('Inflation percentage').fill('6');
+  await page.getByLabel('Municipal bond yield percentage').fill('5');
   await page.getByRole('button', { name: 'Open A', exact: true }).click();
   await page.waitForTimeout(100);
-  expect((await stored<Assumptions>(page, 'lotteryStack.assumptions')).inflation).toBe(0.025);
+  expect((await stored<Assumptions>(page, 'lotteryStack.assumptions')).muniYield).toBe(0.04);
 });
 
 test('scenario deletion can be canceled or confirmed', async ({ page }) => {
@@ -839,8 +942,8 @@ test('invalid rates use failure-specific wording', async ({ page }) => {
   await page.getByLabel('Municipal bond yield percentage').fill('999');
   await page.getByRole('button', { name: 'Verify current numbers' }).click();
   const report = await page.getByTestId('assumption-verification-report').innerText();
-  expect(report).toContain('One or more assumptions is outside its permitted range');
-  expect(report).not.toContain('Every assumption is finite and within its permitted range');
+  expect(report).toContain('One or more rates is outside its permitted range');
+  expect(report).not.toContain('Every rate is finite and within its permitted range');
 });
 
 test('empty updatedAt is rejected without changing the current plan', async ({ page }) => {
@@ -911,7 +1014,7 @@ test('negative rates show validation and do not change the saved assumption', as
   expect((await stored<Assumptions>(page, 'lotteryStack.assumptions')).muniYield).toBe(0.04);
   await page.getByLabel('Municipal bond yield percentage').fill('5');
   await page.getByRole('button', { name: 'Verify current numbers' }).click();
-  await expect(page.getByTestId('assumption-verification-report')).toContainText('6/6 checks passed');
+  await expect(page.getByTestId('assumption-verification-report')).toContainText('6/6 arithmetic checks passed');
 });
 
 test('assumption source switches between saved and current comparisons', async ({ page }) => {
@@ -919,7 +1022,7 @@ test('assumption source switches between saved and current comparisons', async (
   await sample(page);
   await fineTune(page);
   await page.locator('[data-tour="saveA"]').first().click();
-  await page.getByLabel('Inflation percentage').fill('6');
+  await page.getByLabel('Municipal bond yield percentage').fill('5');
   await page.getByRole('button', { name: 'Compare & decide', exact: true }).click();
   const source = page.getByLabel('Assumption source');
   await source.selectOption('current');
