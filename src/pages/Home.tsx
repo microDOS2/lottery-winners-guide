@@ -21,7 +21,7 @@ import { normalizeEntities, type EntityItem } from '../lib/entities';
 import { decodeSharePayload, sharedPayloadError, type SharePayload } from '../lib/share';
 import { ADMIN_PRESETS, adminTotal } from '../lib/fees';
 import SharedPlanPreview from '../components/SharedPlanPreview';
-import { CALCULATION_CHECK_STORAGE_KEY, formatCalculationCheck } from '../lib/assumptionSources';
+import { ASSUMPTION_REVIEW_DATE, CALCULATION_CHECK_STORAGE_KEY, formatCalculationCheck } from '../lib/assumptionSources';
 
 type View = 'calc' | 'lab' | 'library' | 'annuity' | 'guide' | 'glossary' | 'goals' | 'explain' | 'compare' | 'entities' | 'plan' | 'analysis' | 'legacy';
 
@@ -508,7 +508,7 @@ export default function Home() {
       <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md no-print">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 md:px-6">
           <Tip text="Back to Goals & Fit.">
-          <button onClick={() => setView('goals')} className="flex items-baseline gap-2 cursor-pointer">
+          <button onClick={() => setView('goals')} className="flex min-h-11 items-center gap-2 cursor-pointer">
             <span className="font-display text-xl font-bold tracking-tight">
               Lottery <span className="sig-italic">Winners guide</span>
             </span>
@@ -517,7 +517,7 @@ export default function Home() {
           </Tip>
           <select
             aria-label="Sections"
-            className="rounded-md border border-input bg-card px-2 py-1.5 text-sm md:hidden"
+            className="min-h-11 rounded-md border border-input bg-card px-2 py-1.5 text-sm md:hidden"
             value={view}
             onChange={(e) => {
               const v = e.target.value as View;
@@ -535,7 +535,7 @@ export default function Home() {
                   if (id === 'explain') { openExplainTab(); return; }
                   setView(id);
                 }}
-                className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[13px] transition-colors cursor-pointer ${
+                className={`flex min-h-11 shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[13px] transition-colors cursor-pointer ${
                   view === id
                     ? 'bg-primary text-primary-foreground font-medium'
                     : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
@@ -549,18 +549,18 @@ export default function Home() {
           </nav>
         </div>
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 pb-2 md:px-6 no-print">
-          <div className="flex items-center gap-1.5 text-[12px] text-muted-foreground" aria-label="Your path">
+          <div className="flex max-w-full items-center gap-1.5 overflow-x-auto whitespace-nowrap text-[12px] text-muted-foreground" aria-label="Your path">
             {([['goals', '1 · Start here'], ['calc', '2 · Fine-tune'], ['compare', '3 · Compare & decide']] as const).map(([id, label], i) => (
-              <span key={id} className="flex items-center gap-1.5">
+              <span key={id} className="flex shrink-0 items-center gap-1.5">
                 {i > 0 && <span className="text-border">→</span>}
-                <button onClick={() => setView(id)} className={`rounded-full px-2.5 py-0.5 cursor-pointer ${view === id ? 'bg-accent font-semibold text-accent-foreground' : 'hover:text-foreground'}`}>{label}</button>
+                <button onClick={() => setView(id)} className={`min-h-11 rounded-full px-2.5 py-1 cursor-pointer ${view === id ? 'bg-accent font-semibold text-accent-foreground' : 'hover:text-foreground'}`}>{label}</button>
               </span>
             ))}
           </div>
           <div className="flex flex-wrap gap-2">
             <select
               aria-label="Try a sample by size"
-              className="rounded-full border border-input bg-card px-2 py-1 text-[12px] font-medium"
+              className="min-h-11 rounded-full border border-input bg-card px-2 py-1 text-[12px] font-medium"
               value=""
               onChange={(e) => {
                 const amount = Number(e.target.value);
@@ -579,13 +579,13 @@ export default function Home() {
             </select>
             <button
               onClick={() => setTouring(true)}
-              className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-[12px] font-semibold text-primary-foreground cursor-pointer"
+              className="inline-flex min-h-11 items-center gap-1 rounded-full bg-primary px-3 py-1 text-[12px] font-semibold text-primary-foreground cursor-pointer"
             >
               <GraduationCap className="h-3.5 w-3.5" /> Take the tour
             </button>
             <button
               onClick={() => { setView('plan'); window.setTimeout(() => document.getElementById('advisor-checklist')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120); }}
-              className="inline-flex items-center gap-1 rounded-full border border-input bg-card px-3 py-1 text-[12px] font-medium text-muted-foreground hover:border-primary hover:text-primary cursor-pointer"
+              className="inline-flex min-h-11 items-center gap-1 rounded-full border border-input bg-card px-3 py-1 text-[12px] font-medium text-muted-foreground hover:border-primary hover:text-primary cursor-pointer"
             >
               <FileText className="h-3.5 w-3.5" /> Advisor checklist
             </button>
@@ -593,7 +593,7 @@ export default function Home() {
               type="button"
               aria-pressed={largeDisplay}
               onClick={() => setLargeDisplay((v) => !v)}
-              className="rounded-full border border-input bg-card px-3 py-1 text-[12px] font-medium text-muted-foreground hover:border-primary hover:text-primary cursor-pointer"
+              className="min-h-11 rounded-full border border-input bg-card px-3 py-1 text-[12px] font-medium text-muted-foreground hover:border-primary hover:text-primary cursor-pointer"
             >
               {largeDisplay ? 'Standard text' : 'Larger text'}
             </button>
@@ -601,7 +601,7 @@ export default function Home() {
               type="button"
               aria-pressed={exactNumbers}
               onClick={() => setExactNumbers((v) => !v)}
-              className="rounded-full border border-input bg-card px-3 py-1 text-[12px] font-medium text-muted-foreground hover:border-primary hover:text-primary cursor-pointer"
+              className="min-h-11 rounded-full border border-input bg-card px-3 py-1 text-[12px] font-medium text-muted-foreground hover:border-primary hover:text-primary cursor-pointer"
             >
               {exactNumbers ? 'Compact numbers' : 'Exact numbers'}
             </button>
@@ -609,13 +609,13 @@ export default function Home() {
               type="button"
               aria-pressed={motionReduced}
               onClick={() => setMotionReduced((v) => !v)}
-              className="rounded-full border border-input bg-card px-3 py-1 text-[12px] font-medium text-muted-foreground hover:border-primary hover:text-primary cursor-pointer"
+              className="min-h-11 rounded-full border border-input bg-card px-3 py-1 text-[12px] font-medium text-muted-foreground hover:border-primary hover:text-primary cursor-pointer"
             >
               {motionReduced ? 'Full motion' : 'Reduce motion'}
             </button>
             <button
               onClick={globalReset}
-              className="rounded-full border border-input bg-card px-3 py-1 text-[12px] font-medium text-muted-foreground hover:border-destructive hover:text-destructive cursor-pointer"
+              className="min-h-11 rounded-full border border-input bg-card px-3 py-1 text-[12px] font-medium text-muted-foreground hover:border-destructive hover:text-destructive cursor-pointer"
             >
               Start over
             </button>
@@ -713,7 +713,7 @@ export default function Home() {
             certified public accountants (CPAs), and fiduciaries before acting on anything here.
           </p>
           <p className="mt-2 font-mono text-[13.5px] uppercase tracking-wider text-muted-foreground/70">
-            Rates reviewed: December 2026 · For personal use · v1.0
+            Rates reviewed: {ASSUMPTION_REVIEW_DATE} · For personal use · v1.0
           </p>
           <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground" data-testid="footer-last-calculation-check">
             Last calculation check: {lastCalculationCheck ? <time dateTime={lastCalculationCheck}>{formatCalculationCheck(lastCalculationCheck)}</time> : 'Not run yet'}
@@ -743,15 +743,15 @@ export default function Home() {
             <li>Save setups and compare them. Your choices shape which one fits best.</li>
           </ol>
           <div className="mt-6 flex flex-col gap-2 sm:flex-row">
-            <button onClick={() => trySample()} className="flex-1 rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:brightness-95 cursor-pointer">
+            <button onClick={() => trySample()} className="min-h-11 flex-1 rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:brightness-95 cursor-pointer">
               Try a sample $100M
             </button>
-            <button onClick={dismissWelcome} className="flex-1 rounded-md border border-input bg-card px-4 py-2.5 text-sm font-medium hover:border-primary hover:text-primary cursor-pointer">
+            <button onClick={dismissWelcome} className="min-h-11 flex-1 rounded-md border border-input bg-card px-4 py-2.5 text-sm font-medium hover:border-primary hover:text-primary cursor-pointer">
               Start with my own numbers
             </button>
           </div>
           <p className="mt-4 text-[13px] leading-relaxed text-muted-foreground">
-            Educational model, not tax or legal advice. Rates verified November 2026.
+            Educational model, not tax or legal advice. Rates reviewed: {ASSUMPTION_REVIEW_DATE}.
           </p>
         </div>
       </div>
