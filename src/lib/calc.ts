@@ -72,7 +72,7 @@ export interface Assumptions {
   eqDraw: number;      // tax-efficient draw capacity (basis + harvested losses + box spreads)
   divYield: number;    // equity dividend yield (taxed annually in the taxable baseline)
   ltcgRate: number;    // federal LTCG 20% + NIIT 3.8%
-  inflation: number;   // latest observed PCE YoY applied mechanically to spending/fees and the "today's dollars" view
+  inflation: number;   // latest observed CPI YoY applied mechanically to spending/fees and the "today's dollars" view
 }
 
 export const DEFAULT_ASSUMPTIONS: Assumptions = {
@@ -83,7 +83,7 @@ export const DEFAULT_ASSUMPTIONS: Assumptions = {
   eqDraw: 0.035,
   divYield: 0.017,
   ltcgRate: 0.238,
-  inflation: 0.0384,
+  inflation: 0.0374,
 };
 
 /** Shipped before November 2026. Kept so a saved copy of these exact rates can be moved to the middle. */
